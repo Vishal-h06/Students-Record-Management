@@ -1,0 +1,6 @@
+{
+  "name": "StudentHub – Student Record Management System",
+  "description": "A modern, object-oriented college student record management system with LocalStorage persistence, live search, department filtering, and CSV export.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
