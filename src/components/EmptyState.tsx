@@ -1,9 +1,9 @@
-import { BookOpen, Database, RotateCcw, SearchX, UserPlus } from 'lucide-react';
+import { BookOpen, RotateCcw, SearchX, Upload, UserPlus } from 'lucide-react';
 
 interface EmptyStateProps {
   variant: 'no-records' | 'no-matches';
   onAddStudent?: () => void;
-  onLoadSampleData?: () => void;
+  onImportBackup?: () => void;
   onClearFilters?: () => void;
   searchQuery?: string;
   selectedDepartment?: string;
@@ -12,7 +12,7 @@ interface EmptyStateProps {
 export function EmptyState({
   variant,
   onAddStudent,
-  onLoadSampleData,
+  onImportBackup,
   onClearFilters,
   searchQuery,
   selectedDepartment,
@@ -68,12 +68,12 @@ export function EmptyState({
       </div>
 
       <h3 className="mt-5 font-display text-xl font-semibold text-[#29382D] dark:text-[#F1EFE6]">
-        Your student registry is empty
+        No student records saved yet
       </h3>
       <p className="mt-2 max-w-lg mx-auto text-sm text-[#5A6B5E] dark:text-[#A8B6AB] leading-relaxed">
-        Start by registering your first student object with their USN, engineering branch, and
-        contact details — or load a sample engineering cohort with attendance and subject marks to
-        explore charts, grades, and analytics right away.
+        Add your first student record to save it permanently in your browser&apos;s IndexedDB
+        database — or import a StudentHub JSON backup file to restore existing records from
+        another browser or origin.
       </p>
 
       <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
@@ -87,17 +87,17 @@ export function EmptyState({
             Add First Student
           </button>
         )}
-        {onLoadSampleData && (
+        {onImportBackup && (
           <button
             type="button"
-            onClick={onLoadSampleData}
+            onClick={onImportBackup}
             className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-medium bg-[#E3EADF] dark:bg-[#243028] text-[#29382D] dark:text-[#F1EFE6] hover:bg-[#D5E1CE] dark:hover:bg-[#2E3D33] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#789477] focus-visible:ring-offset-2 focus-visible:ring-offset-[#FFFEF9] dark:focus-visible:ring-offset-[#1B231E]"
           >
-            <Database
+            <Upload
               className="h-4 w-4 text-[#49664B] dark:text-[#A8C4A7]"
               aria-hidden="true"
             />
-            Load Sample Data
+            Import JSON Backup
           </button>
         )}
       </div>

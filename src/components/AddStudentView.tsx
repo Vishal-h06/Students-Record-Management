@@ -1,11 +1,11 @@
-import { RotateCcw, UserPlus } from 'lucide-react';
+import { Loader2, RotateCcw, UserPlus } from 'lucide-react';
 import { FormEvent, useState } from 'react';
 import { Student, StudentInput } from '../models/Student';
 import { OperationResult, ValidationErrors } from '../models/StudentManager';
 import { StudentFormFields } from './StudentFormFields';
 
 interface AddStudentViewProps {
-  onAddStudent: (input: StudentInput) => OperationResult<Student>;
+  onAddStudent: (input: StudentInput) => Promise<OperationResult<Student>>;
   onViewRecords: () => void;
 }
 
@@ -24,6 +24,7 @@ export function AddStudentView({
 }: AddStudentViewProps) {
   const [values, setValues] = useState<StudentInput>(INITIAL_FORM);
   const [errors, setErrors] = useState<ValidationErrors>({});
+  const [isSaving, setIsSaving] = useState(false);
 
   const handleFieldChange = <K extends keyof StudentInput>(
     field: K,
@@ -40,15 +41,21 @@ export function AddStudentView({
     setErrors({});
   };
 
-  const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const result = onAddStudent(values);
-    if (!result.success) {
-      setErrors(result.fieldErrors ?? {});
-      return;
+    if (isSaving) return;
+    setIsSaving(true);
+    try {
+      const result = await onAddStudent(values);
+      if (!result.success) {
+        setErrors(result.fieldErrors ?? {});
+        return;
+      }
+      setValues(INITIAL_FORM);
+      setErrors({});
+    } finally {
+      setIsSaving(false);
     }
-    setValues(INITIAL_FORM);
-    setErrors({});
   };
 
   return (
@@ -60,7 +67,7 @@ export function AddStudentView({
               Register New Student
             </h2>
             <p className="mt-0.5 text-sm text-[#5A6B5E] dark:text-[#A8B6AB]">
-              Creates a new Student object and saves it directly to browser LocalStorage.
+              Creates a new Student object and saves it directly into browser IndexedDB.
             </p>
           </div>
           <button
@@ -97,10 +104,15 @@ export function AddStudentView({
 
               <button
                 type="submit"
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-medium bg-[#49664B] dark:bg-[#5E8260] text-[#FFFEF9] hover:bg-[#3B543D] dark:hover:bg-[#4F7051] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#789477] focus-visible:ring-offset-2 focus-visible:ring-offset-[#FFFEF9] dark:focus-visible:ring-offset-[#1B231E]"
+                disabled={isSaving}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-medium bg-[#49664B] dark:bg-[#5E8260] text-[#FFFEF9] hover:bg-[#3B543D] dark:hover:bg-[#4F7051] disabled:opacity-60 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#789477] focus-visible:ring-offset-2 focus-visible:ring-offset-[#FFFEF9] dark:focus-visible:ring-offset-[#1B231E]"
               >
-                <UserPlus className="h-4 w-4" aria-hidden="true" />
-                <span>Add Student</span>
+                {isSaving ? (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <UserPlus className="h-4 w-4" aria-hidden="true" />
+                )}
+                <span>{isSaving ? 'Saving...' : 'Add Student'}</span>
               </button>
             </div>
           </div>

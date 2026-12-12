@@ -3,10 +3,11 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Menu, Moon, Sun, UserPlus } from 'lucide-react';
+import { AlertCircle, Loader2, Menu, Moon, RefreshCw, Sun, UserPlus } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AddStudentView } from './components/AddStudentView';
 import { AttendanceView } from './components/AttendanceView';
+import { BackupRestoreModal } from './components/BackupRestoreModal';
 import { DashboardView } from './components/DashboardView';
 import { DeleteConfirmModal } from './components/DeleteConfirmModal';
 import { EditStudentModal } from './components/EditStudentModal';
@@ -18,6 +19,7 @@ import { Toast, ToastMessage } from './components/Toast';
 import { AttendanceStatus } from './models/AttendanceRecord';
 import { Student, StudentInput } from './models/Student';
 import {
+  ImportBackupSummary,
   MarkValidationErrors,
   OperationResult,
   SortOption,
@@ -103,15 +105,18 @@ function readRememberedUser(): { role: UserRole; identifier: string } | null {
 }
 
 export default function App() {
-  // Single authoritative OOP StudentManager instance persisted via LocalStorage
+  // Single authoritative OOP StudentManager backed by browser IndexedDB
   const managerRef = useRef<StudentManager | null>(null);
   if (!managerRef.current) {
     managerRef.current = new StudentManager();
   }
   const manager = managerRef.current;
 
-  // Revision counter ensures every relational OOP mutation (students, attendance, marks) refreshes derived state
+  // Revision counter triggers reactive updates after IndexedDB commits
   const [revision, setRevision] = useState(0);
+  const [isLoadingDb, setIsLoadingDb] = useState(true);
+  const [dbError, setDbError] = useState<string | null>(null);
+
   const [activeView, setActiveView] = useState<NavView>('dashboard');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -146,6 +151,7 @@ export default function App() {
   } | null>(null);
   const [editingStudent, setEditingStudent] = useState<Student | null>(null);
   const [deletingStudent, setDeletingStudent] = useState<Student | null>(null);
+  const [backupModalOpen, setBackupModalOpen] = useState(false);
   const [toast, setToast] = useState<ToastMessage | null>(null);
 
   const bumpRevision = useCallback(() => {
@@ -155,6 +161,35 @@ export default function App() {
   const showToast = useCallback((message: string, type: 'success' | 'error' = 'success') => {
     setToast({ id: Date.now(), message, type });
   }, []);
+
+  // Initialize IndexedDB & run safe one-time migration from legacy localStorage
+  const initializeDatabase = useCallback(async () => {
+    setIsLoadingDb(true);
+    setDbError(null);
+    try {
+      const migration = await manager.initialize();
+      bumpRevision();
+      if (migration.migratedStudents > 0) {
+        showToast(
+          `Migrated ${migration.migratedStudents} existing student ${
+            migration.migratedStudents === 1 ? 'record' : 'records'
+          } into IndexedDB.`
+        );
+      }
+    } catch (err) {
+      setDbError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to initialize IndexedDB database in this browser.'
+      );
+    } finally {
+      setIsLoadingDb(false);
+    }
+  }, [manager, bumpRevision, showToast]);
+
+  useEffect(() => {
+    void initializeDatabase();
+  }, [initializeDatabase]);
 
   const toggleDarkMode = useCallback(() => {
     setIsDarkMode((prev) => !prev);
@@ -195,7 +230,7 @@ export default function App() {
     }
   }, []);
 
-  // Derived OOP views
+  // Derived IndexedDB views
   const allStudents = useMemo(() => {
     void revision;
     return manager.getAllStudents();
@@ -204,6 +239,11 @@ export default function App() {
   const dashboardStats = useMemo(() => {
     void revision;
     return manager.getDashboardStats();
+  }, [manager, revision]);
+
+  const storageCounts = useMemo(() => {
+    void revision;
+    return manager.getStorageCounts();
   }, [manager, revision]);
 
   const filteredStudents = useMemo(() => {
@@ -217,13 +257,15 @@ export default function App() {
     return manager.getStudentById(profileState.studentId) ?? null;
   }, [manager, revision, profileState]);
 
-  // Student CRUD Handlers
+  // Student CRUD Handlers (Async -> IndexedDB)
   const handleAddStudent = useCallback(
-    (input: StudentInput): OperationResult<Student> => {
-      const result = manager.addStudent(input);
+    async (input: StudentInput): Promise<OperationResult<Student>> => {
+      const result = await manager.addStudent(input);
       if (result.success && result.data) {
         bumpRevision();
-        showToast(`Added ${result.data.fullName} (${result.data.usn}) to StudentHub.`);
+        showToast(`Saved ${result.data.fullName} (${result.data.usn}) to IndexedDB.`);
+      } else if (result.error && !result.fieldErrors) {
+        showToast(result.error, 'error');
       }
       return result;
     },
@@ -231,11 +273,13 @@ export default function App() {
   );
 
   const handleUpdateStudent = useCallback(
-    (id: string, input: StudentInput): OperationResult<Student> => {
-      const result = manager.updateStudent(id, input);
+    async (id: string, input: StudentInput): Promise<OperationResult<Student>> => {
+      const result = await manager.updateStudent(id, input);
       if (result.success && result.data) {
         bumpRevision();
-        showToast(`Updated record for ${result.data.fullName} (${result.data.usn}).`);
+        showToast(`Updated ${result.data.fullName} (${result.data.usn}) in IndexedDB.`);
+      } else if (result.error && !result.fieldErrors) {
+        showToast(result.error, 'error');
       }
       return result;
     },
@@ -243,8 +287,8 @@ export default function App() {
   );
 
   const handleConfirmDelete = useCallback(
-    (id: string) => {
-      const result = manager.deleteStudent(id);
+    async (id: string) => {
+      const result = await manager.deleteStudent(id);
       setDeletingStudent(null);
       if (profileState?.studentId === id) {
         setProfileState(null);
@@ -252,7 +296,7 @@ export default function App() {
       if (result.success && result.data) {
         bumpRevision();
         showToast(
-          `Deleted ${result.data.fullName} (${result.data.usn}) and linked academic records.`
+          `Deleted ${result.data.fullName} (${result.data.usn}) and linked records.`
         );
       } else {
         showToast(result.error ?? 'Could not delete student record.', 'error');
@@ -261,15 +305,15 @@ export default function App() {
     [manager, profileState, bumpRevision, showToast]
   );
 
-  // Attendance Handlers
+  // Attendance Handlers (Async -> IndexedDB)
   const handleMarkAttendance = useCallback(
-    (studentId: string, date: string, status: AttendanceStatus) => {
-      const result = manager.markAttendance(studentId, date, status);
+    async (studentId: string, date: string, status: AttendanceStatus) => {
+      const result = await manager.markAttendance(studentId, date, status);
       if (result.success) {
         bumpRevision();
         const student = manager.getStudentById(studentId);
         showToast(
-          `Marked ${student?.fullName ?? 'student'} as ${
+          `Saved ${student?.fullName ?? 'student'} as ${
             status === 'present' ? 'Present' : 'Absent'
           } for ${date}.`
         );
@@ -281,14 +325,21 @@ export default function App() {
   );
 
   const handleMarkAllForDate = useCallback(
-    (studentIds: string[], date: string, status: AttendanceStatus) => {
-      const count = manager.markAllAttendanceForDate(studentIds, date, status);
-      if (count > 0) {
-        bumpRevision();
+    async (studentIds: string[], date: string, status: AttendanceStatus) => {
+      try {
+        const count = await manager.markAllAttendanceForDate(studentIds, date, status);
+        if (count > 0) {
+          bumpRevision();
+          showToast(
+            `Saved ${count} ${count === 1 ? 'student' : 'students'} as ${
+              status === 'present' ? 'Present' : 'Absent'
+            } for ${date}.`
+          );
+        }
+      } catch (err) {
         showToast(
-          `Marked ${count} ${count === 1 ? 'student' : 'students'} as ${
-            status === 'present' ? 'Present' : 'Absent'
-          } for ${date}.`
+          err instanceof Error ? err.message : 'Failed to save attendance batch.',
+          'error'
         );
       }
     },
@@ -296,28 +347,37 @@ export default function App() {
   );
 
   const handleDeleteAttendance = useCallback(
-    (recordId: string) => {
-      const removed = manager.deleteAttendanceRecord(recordId);
-      if (removed) {
-        bumpRevision();
-        showToast('Removed attendance entry.');
+    async (recordId: string) => {
+      try {
+        const removed = await manager.deleteAttendanceRecord(recordId);
+        if (removed) {
+          bumpRevision();
+          showToast('Removed attendance entry from IndexedDB.');
+        }
+      } catch (err) {
+        showToast(
+          err instanceof Error ? err.message : 'Failed to delete attendance entry.',
+          'error'
+        );
       }
     },
     [manager, bumpRevision, showToast]
   );
 
-  // Marks Handlers
+  // Marks & Grades Handlers (Async -> IndexedDB)
   const handleAddMark = useCallback(
-    (
+    async (
       studentId: string,
       input: SubjectMarkInput
-    ): OperationResult<SubjectMark, MarkValidationErrors> => {
-      const result = manager.addMark(studentId, input);
+    ): Promise<OperationResult<SubjectMark, MarkValidationErrors>> => {
+      const result = await manager.addMark(studentId, input);
       if (result.success && result.data) {
         bumpRevision();
         showToast(
           `Saved ${result.data.subjectName} (${result.data.obtainedMarks}/${result.data.maxMarks}).`
         );
+      } else if (result.error && !result.fieldErrors) {
+        showToast(result.error, 'error');
       }
       return result;
     },
@@ -325,14 +385,16 @@ export default function App() {
   );
 
   const handleUpdateMark = useCallback(
-    (
+    async (
       markId: string,
       input: SubjectMarkInput
-    ): OperationResult<SubjectMark, MarkValidationErrors> => {
-      const result = manager.updateMark(markId, input);
+    ): Promise<OperationResult<SubjectMark, MarkValidationErrors>> => {
+      const result = await manager.updateMark(markId, input);
       if (result.success && result.data) {
         bumpRevision();
         showToast(`Updated marks for ${result.data.subjectName}.`);
+      } else if (result.error && !result.fieldErrors) {
+        showToast(result.error, 'error');
       }
       return result;
     },
@@ -340,29 +402,60 @@ export default function App() {
   );
 
   const handleDeleteMark = useCallback(
-    (markId: string) => {
-      const result = manager.deleteMark(markId);
+    async (markId: string) => {
+      const result = await manager.deleteMark(markId);
       if (result.success && result.data) {
         bumpRevision();
         showToast(`Deleted marks for ${result.data.subjectName}.`);
+      } else if (result.error) {
+        showToast(result.error, 'error');
       }
     },
     [manager, bumpRevision, showToast]
   );
 
-  // Sample Data & Utility Handlers
-  const handleLoadSampleData = useCallback(() => {
-    const added = manager.loadSampleData();
-    bumpRevision();
-    if (added > 0) {
-      showToast(
-        `Loaded ${added} sample engineering students with attendance and subject marks.`
-      );
-    } else {
-      showToast('Sample records are already present in the registry.');
-    }
-  }, [manager, bumpRevision, showToast]);
+  // JSON Backup & Restore Handlers (Cross-Origin Transfer)
+  const handleExportBackupJson = useCallback(async () => {
+    const jsonString = await manager.exportBackupJson();
+    const blob = new Blob([jsonString], { type: 'application/json;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const dateStamp = new Date().toISOString().slice(0, 10);
 
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', `studenthub-backup-${dateStamp}.json`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+
+    showToast(
+      `Exported JSON backup (${storageCounts.students} students, ${storageCounts.attendance} attendance, ${storageCounts.grades} marks).`
+    );
+  }, [manager, storageCounts, showToast]);
+
+  const handleImportBackupJson = useCallback(
+    async (
+      rawJson: string,
+      mode: 'merge' | 'replace'
+    ): Promise<OperationResult<ImportBackupSummary, never>> => {
+      const result = await manager.importBackupJson(rawJson, mode);
+      if (result.success && result.data) {
+        bumpRevision();
+        const { studentsImported, studentsSkipped, attendanceImported, gradesImported } =
+          result.data;
+        const skippedNote =
+          studentsSkipped > 0 ? ` (${studentsSkipped} duplicate USN skipped)` : '';
+        showToast(
+          `Restored ${studentsImported} students, ${attendanceImported} attendance, and ${gradesImported} marks into IndexedDB${skippedNote}.`
+        );
+      }
+      return result;
+    },
+    [manager, bumpRevision, showToast]
+  );
+
+  // Navigation & Utility Handlers
   const handleNavigateRecords = useCallback((departmentFilter?: string) => {
     if (departmentFilter) {
       setSelectedDepartment(departmentFilter);
@@ -446,6 +539,7 @@ export default function App() {
         lowAttendanceCount={dashboardStats.overallAttendance.belowThresholdCount}
         isDarkMode={isDarkMode}
         onToggleDarkMode={toggleDarkMode}
+        onOpenBackup={() => setBackupModalOpen(true)}
         session={authSession}
         onLogout={handleLogout}
         mobileOpen={mobileMenuOpen}
@@ -520,61 +614,112 @@ export default function App() {
             </p>
           </div>
 
-          {activeView === 'dashboard' && (
-            <DashboardView
-              stats={dashboardStats}
-              getAttendanceSummary={getAttendanceSummary}
-              getAcademicSummary={getAcademicSummary}
-              onNavigateAdd={() => setActiveView('add')}
-              onNavigateRecords={handleNavigateRecords}
-              onNavigateAttendance={() => setActiveView('attendance')}
-              onViewProfile={handleOpenProfile}
-              onEditStudent={setEditingStudent}
-              onLoadSampleData={handleLoadSampleData}
-            />
+          {dbError && (
+            <div
+              role="alert"
+              className="mb-6 bg-[#FFFEF9] dark:bg-[#1B231E] border border-[#B9382C]/35 dark:border-[#E57368]/40 rounded-xl p-5 flex flex-wrap items-center justify-between gap-4"
+            >
+              <div className="flex items-start gap-3">
+                <AlertCircle
+                  className="h-5 w-5 text-[#B9382C] dark:text-[#E57368] shrink-0 mt-0.5"
+                  aria-hidden="true"
+                />
+                <div>
+                  <p className="font-display text-sm font-semibold text-[#29382D] dark:text-[#F1EFE6]">
+                    IndexedDB Initialization Error
+                  </p>
+                  <p className="mt-0.5 text-xs text-[#5A6B5E] dark:text-[#A8B6AB]">
+                    {dbError}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => void initializeDatabase()}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-medium bg-[#49664B] dark:bg-[#5E8260] text-[#FFFEF9] hover:bg-[#3B543D] transition-colors whitespace-nowrap"
+              >
+                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Retry</span>
+              </button>
+            </div>
           )}
 
-          {activeView === 'records' && (
-            <StudentRecordsView
-              allStudentsCount={allStudents.length}
-              filteredStudents={filteredStudents}
-              searchQuery={searchQuery}
-              selectedDepartment={selectedDepartment}
-              sortBy={sortBy}
-              getAttendanceSummary={getAttendanceSummary}
-              getAcademicSummary={getAcademicSummary}
-              onSearchChange={setSearchQuery}
-              onDepartmentChange={setSelectedDepartment}
-              onSortChange={setSortBy}
-              onClearFilters={handleClearFilters}
-              onViewProfile={handleOpenProfile}
-              onEditStudent={setEditingStudent}
-              onDeleteRequest={setDeletingStudent}
-              onExportCsv={handleExportCsv}
-              onNavigateAdd={() => setActiveView('add')}
-              onLoadSampleData={handleLoadSampleData}
-            />
-          )}
+          {isLoadingDb ? (
+            <div
+              role="status"
+              aria-live="polite"
+              className="bg-[#FFFEF9] dark:bg-[#1B231E] border border-[#49664B]/15 dark:border-[#8FA98E]/16 rounded-xl px-6 py-16 text-center shadow-[0_1px_2px_rgba(41,56,45,0.04)]"
+            >
+              <Loader2
+                className="mx-auto h-7 w-7 text-[#49664B] dark:text-[#94B293] animate-spin"
+                aria-hidden="true"
+              />
+              <p className="mt-3 font-display text-base font-semibold text-[#29382D] dark:text-[#F1EFE6]">
+                Loading StudentHub database...
+              </p>
+              <p className="mt-1 text-xs text-[#5A6B5E] dark:text-[#A8B6AB]">
+                Reading Students, Attendance, Departments, Grades, and Semesters from IndexedDB
+              </p>
+            </div>
+          ) : (
+            <>
+              {activeView === 'dashboard' && (
+                <DashboardView
+                  stats={dashboardStats}
+                  getAttendanceSummary={getAttendanceSummary}
+                  getAcademicSummary={getAcademicSummary}
+                  onNavigateAdd={() => setActiveView('add')}
+                  onNavigateRecords={handleNavigateRecords}
+                  onNavigateAttendance={() => setActiveView('attendance')}
+                  onViewProfile={handleOpenProfile}
+                  onEditStudent={setEditingStudent}
+                  onImportBackup={() => setBackupModalOpen(true)}
+                />
+              )}
 
-          {activeView === 'attendance' && (
-            <AttendanceView
-              students={allStudents}
-              overallStats={dashboardStats.overallAttendance}
-              getAttendanceMapForDate={getAttendanceMapForDate}
-              getStudentAttendanceSummary={getAttendanceSummary}
-              onMarkAttendance={handleMarkAttendance}
-              onMarkAllForDate={handleMarkAllForDate}
-              onViewProfile={handleOpenProfile}
-              onNavigateAdd={() => setActiveView('add')}
-              onLoadSampleData={handleLoadSampleData}
-            />
-          )}
+              {activeView === 'records' && (
+                <StudentRecordsView
+                  allStudentsCount={allStudents.length}
+                  filteredStudents={filteredStudents}
+                  searchQuery={searchQuery}
+                  selectedDepartment={selectedDepartment}
+                  sortBy={sortBy}
+                  getAttendanceSummary={getAttendanceSummary}
+                  getAcademicSummary={getAcademicSummary}
+                  onSearchChange={setSearchQuery}
+                  onDepartmentChange={setSelectedDepartment}
+                  onSortChange={setSortBy}
+                  onClearFilters={handleClearFilters}
+                  onViewProfile={handleOpenProfile}
+                  onEditStudent={setEditingStudent}
+                  onDeleteRequest={setDeletingStudent}
+                  onExportCsv={handleExportCsv}
+                  onNavigateAdd={() => setActiveView('add')}
+                  onOpenBackup={() => setBackupModalOpen(true)}
+                />
+              )}
 
-          {activeView === 'add' && (
-            <AddStudentView
-              onAddStudent={handleAddStudent}
-              onViewRecords={() => setActiveView('records')}
-            />
+              {activeView === 'attendance' && (
+                <AttendanceView
+                  students={allStudents}
+                  overallStats={dashboardStats.overallAttendance}
+                  getAttendanceMapForDate={getAttendanceMapForDate}
+                  getStudentAttendanceSummary={getAttendanceSummary}
+                  onMarkAttendance={handleMarkAttendance}
+                  onMarkAllForDate={handleMarkAllForDate}
+                  onViewProfile={handleOpenProfile}
+                  onNavigateAdd={() => setActiveView('add')}
+                  onImportBackup={() => setBackupModalOpen(true)}
+                />
+              )}
+
+              {activeView === 'add' && (
+                <AddStudentView
+                  onAddStudent={handleAddStudent}
+                  onViewRecords={() => setActiveView('records')}
+                />
+              )}
+            </>
           )}
         </main>
       </div>
@@ -632,6 +777,14 @@ export default function App() {
         student={deletingStudent}
         onCancel={() => setDeletingStudent(null)}
         onConfirm={handleConfirmDelete}
+      />
+
+      <BackupRestoreModal
+        open={backupModalOpen}
+        onClose={() => setBackupModalOpen(false)}
+        counts={storageCounts}
+        onExportJson={handleExportBackupJson}
+        onImportJson={handleImportBackupJson}
       />
 
       <Toast toast={toast} onDismiss={() => setToast(null)} />

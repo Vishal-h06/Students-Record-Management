@@ -5,6 +5,7 @@ import {
   BookOpen,
   CalendarCheck,
   Check,
+  Loader2,
   Pencil,
   Plus,
   Save,
@@ -35,17 +36,21 @@ interface StudentProfileModalProps {
   academicSummary: StudentAcademicSummary;
   onClose: () => void;
   onEditStudent: (student: Student) => void;
-  onMarkAttendance: (studentId: string, date: string, status: AttendanceStatus) => void;
-  onDeleteAttendance: (recordId: string) => void;
+  onMarkAttendance: (
+    studentId: string,
+    date: string,
+    status: AttendanceStatus
+  ) => Promise<void> | void;
+  onDeleteAttendance: (recordId: string) => Promise<void> | void;
   onAddMark: (
     studentId: string,
     input: SubjectMarkInput
-  ) => OperationResult<SubjectMark, MarkValidationErrors>;
+  ) => Promise<OperationResult<SubjectMark, MarkValidationErrors>>;
   onUpdateMark: (
     markId: string,
     input: SubjectMarkInput
-  ) => OperationResult<SubjectMark, MarkValidationErrors>;
-  onDeleteMark: (markId: string) => void;
+  ) => Promise<OperationResult<SubjectMark, MarkValidationErrors>>;
+  onDeleteMark: (markId: string) => Promise<void> | void;
 }
 
 function getTodayIso(): string {
@@ -80,6 +85,7 @@ export function StudentProfileModal({
   const [maxMarks, setMaxMarks] = useState('100');
   const [obtainedMarks, setObtainedMarks] = useState('');
   const [markErrors, setMarkErrors] = useState<MarkValidationErrors>({});
+  const [isSavingMark, setIsSavingMark] = useState(false);
 
   useEffect(() => {
     setActiveTab(initialTab);
@@ -119,8 +125,9 @@ export function StudentProfileModal({
     setMarkErrors({});
   };
 
-  const handleMarkSubmit = (e: FormEvent<HTMLFormElement>) => {
+  const handleMarkSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (isSavingMark) return;
     const parsedMax = maxMarks.trim() === '' ? Number.NaN : Number(maxMarks);
     const parsedObtained =
       obtainedMarks.trim() === '' ? Number.NaN : Number(obtainedMarks);
@@ -131,16 +138,21 @@ export function StudentProfileModal({
       obtainedMarks: parsedObtained,
     };
 
-    const result = editingMarkId
-      ? onUpdateMark(editingMarkId, payload)
-      : onAddMark(student.id, payload);
+    setIsSavingMark(true);
+    try {
+      const result = editingMarkId
+        ? await onUpdateMark(editingMarkId, payload)
+        : await onAddMark(student.id, payload);
 
-    if (!result.success) {
-      setMarkErrors(result.fieldErrors ?? {});
-      return;
+      if (!result.success) {
+        setMarkErrors(result.fieldErrors ?? {});
+        return;
+      }
+
+      resetMarkForm();
+    } finally {
+      setIsSavingMark(false);
     }
-
-    resetMarkForm();
   };
 
   const inputBase =
@@ -546,9 +558,15 @@ export function StudentProfileModal({
                 <div className="flex items-center justify-end">
                   <button
                     type="submit"
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-medium bg-[#49664B] dark:bg-[#5E8260] text-[#FFFEF9] hover:bg-[#3B543D] dark:hover:bg-[#4F7051] transition-colors whitespace-nowrap"
+                    disabled={isSavingMark}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-medium bg-[#49664B] dark:bg-[#5E8260] text-[#FFFEF9] hover:bg-[#3B543D] dark:hover:bg-[#4F7051] disabled:opacity-60 transition-colors whitespace-nowrap"
                   >
-                    {editingMarkId ? (
+                    {isSavingMark ? (
+                      <>
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                        <span>Saving...</span>
+                      </>
+                    ) : editingMarkId ? (
                       <>
                         <Save className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>Update Subject</span>

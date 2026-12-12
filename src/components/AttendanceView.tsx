@@ -21,15 +21,19 @@ interface AttendanceViewProps {
   overallStats: OverallAttendanceStats;
   getAttendanceMapForDate: (date: string) => Map<string, AttendanceRecord>;
   getStudentAttendanceSummary: (studentId: string) => StudentAttendanceSummary;
-  onMarkAttendance: (studentId: string, date: string, status: AttendanceStatus) => void;
+  onMarkAttendance: (
+    studentId: string,
+    date: string,
+    status: AttendanceStatus
+  ) => Promise<void> | void;
   onMarkAllForDate: (
     studentIds: string[],
     date: string,
     status: AttendanceStatus
-  ) => void;
+  ) => Promise<void> | void;
   onViewProfile: (student: Student, initialTab?: 'overview' | 'attendance' | 'marks') => void;
   onNavigateAdd: () => void;
-  onLoadSampleData: () => void;
+  onImportBackup: () => void;
 }
 
 function getTodayIso(): string {
@@ -49,7 +53,7 @@ export function AttendanceView({
   onMarkAllForDate,
   onViewProfile,
   onNavigateAdd,
-  onLoadSampleData,
+  onImportBackup,
 }: AttendanceViewProps) {
   const [selectedDate, setSelectedDate] = useState<string>(() => getTodayIso());
   const [selectedDepartment, setSelectedDepartment] = useState<string>('ALL');
@@ -77,7 +81,7 @@ export function AttendanceView({
       <EmptyState
         variant="no-records"
         onAddStudent={onNavigateAdd}
-        onLoadSampleData={onLoadSampleData}
+        onImportBackup={onImportBackup}
       />
     );
   }

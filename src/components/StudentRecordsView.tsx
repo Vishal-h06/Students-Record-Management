@@ -1,6 +1,7 @@
 import {
   AlertTriangle,
   ArrowUpDown,
+  Database,
   Download,
   Eye,
   Filter,
@@ -35,7 +36,7 @@ interface StudentRecordsViewProps {
   onDeleteRequest: (student: Student) => void;
   onExportCsv: () => void;
   onNavigateAdd: () => void;
-  onLoadSampleData: () => void;
+  onOpenBackup: () => void;
 }
 
 const SORT_OPTIONS: Array<{ value: SortOption; label: string }> = [
@@ -65,7 +66,7 @@ export function StudentRecordsView({
   onDeleteRequest,
   onExportCsv,
   onNavigateAdd,
-  onLoadSampleData,
+  onOpenBackup,
 }: StudentRecordsViewProps) {
   const hasActiveFilters =
     searchQuery.trim().length > 0 ||
@@ -77,7 +78,7 @@ export function StudentRecordsView({
       <EmptyState
         variant="no-records"
         onAddStudent={onNavigateAdd}
-        onLoadSampleData={onLoadSampleData}
+        onImportBackup={onOpenBackup}
       />
     );
   }
@@ -167,6 +168,19 @@ export function StudentRecordsView({
                 aria-hidden="true"
               />
               <span>Export CSV</span>
+            </button>
+
+            {/* Backup / Restore JSON Action */}
+            <button
+              type="button"
+              onClick={onOpenBackup}
+              className="inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-lg text-sm font-medium border border-[#49664B]/22 dark:border-[#8FA98E]/25 bg-[#FFFEF9] dark:bg-[#131915] text-[#29382D] dark:text-[#F1EFE6] hover:bg-[#E3EADF]/60 dark:hover:bg-[#243028] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#789477]"
+            >
+              <Database
+                className="h-4 w-4 text-[#49664B] dark:text-[#A8C4A7]"
+                aria-hidden="true"
+              />
+              <span>Backup JSON</span>
             </button>
           </div>
         </div>

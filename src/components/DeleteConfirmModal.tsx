@@ -1,11 +1,11 @@
-import { AlertTriangle, Trash2, X } from 'lucide-react';
-import { useEffect } from 'react';
+import { AlertTriangle, Loader2, Trash2, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { Student } from '../models/Student';
 
 interface DeleteConfirmModalProps {
   student: Student | null;
   onCancel: () => void;
-  onConfirm: (id: string) => void;
+  onConfirm: (id: string) => Promise<void> | void;
 }
 
 export function DeleteConfirmModal({
@@ -13,18 +13,33 @@ export function DeleteConfirmModal({
   onCancel,
   onConfirm,
 }: DeleteConfirmModalProps) {
+  const [isDeleting, setIsDeleting] = useState(false);
+
   useEffect(() => {
-    if (!student) return;
+    if (!student) {
+      setIsDeleting(false);
+      return;
+    }
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
+      if (event.key === 'Escape' && !isDeleting) {
         onCancel();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [student, onCancel]);
+  }, [student, isDeleting, onCancel]);
 
   if (!student) return null;
+
+  const handleConfirm = async () => {
+    if (isDeleting) return;
+    setIsDeleting(true);
+    try {
+      await onConfirm(student.id);
+    } finally {
+      setIsDeleting(false);
+    }
+  };
 
   return (
     <div
@@ -88,11 +103,16 @@ export function DeleteConfirmModal({
           </button>
           <button
             type="button"
-            onClick={() => onConfirm(student.id)}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium bg-[#B9382C] text-[#FFFEF9] hover:bg-[#9E2D22] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B9382C] focus-visible:ring-offset-2 focus-visible:ring-offset-[#FFFEF9] dark:focus-visible:ring-offset-[#1B231E]"
+            disabled={isDeleting}
+            onClick={handleConfirm}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium bg-[#B9382C] text-[#FFFEF9] hover:bg-[#9E2D22] disabled:opacity-60 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B9382C] focus-visible:ring-offset-2 focus-visible:ring-offset-[#FFFEF9] dark:focus-visible:ring-offset-[#1B231E]"
           >
-            <Trash2 className="h-4 w-4" aria-hidden="true" />
-            <span>Delete Record</span>
+            {isDeleting ? (
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+            ) : (
+              <Trash2 className="h-4 w-4" aria-hidden="true" />
+            )}
+            <span>{isDeleting ? 'Deleting...' : 'Delete Record'}</span>
           </button>
         </div>
       </div>

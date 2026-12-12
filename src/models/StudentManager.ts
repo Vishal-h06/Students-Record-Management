@@ -13,6 +13,11 @@ import {
   StudentInput,
 } from './Student';
 import {
+  DepartmentRecord,
+  SemesterRecord,
+  StudentHubDB,
+} from './StudentHubDB';
+import {
   SerializedSubjectMark,
   SubjectMark,
   SubjectMarkInput,
@@ -108,244 +113,217 @@ export interface DashboardStats {
   recentStudents: Student[];
 }
 
-export const ATTENDANCE_THRESHOLD = 75;
-
-const STUDENTS_STORAGE_KEY = 'studenthub_records_v1';
-const ATTENDANCE_STORAGE_KEY = 'studenthub_attendance_v1';
-const MARKS_STORAGE_KEY = 'studenthub_marks_v1';
-
-interface SampleStudentSeed {
-  profile: StudentInput;
-  attendancePattern: AttendanceStatus[];
-  marks: SubjectMarkInput[];
+export interface StudentHubBackupPayload {
+  app: 'StudentHub';
+  schemaVersion: 1;
+  exportedAt: string;
+  data: {
+    students: SerializedStudent[];
+    attendance: SerializedAttendanceRecord[];
+    grades: SerializedSubjectMark[];
+    departments: DepartmentRecord[];
+    semesters: SemesterRecord[];
+  };
 }
 
-const SAMPLE_STUDENT_SEEDS: SampleStudentSeed[] = [
-  {
-    profile: {
-      fullName: 'Aarav Kulkarni',
-      usn: '1BM23CS014',
-      email: 'aarav.kulkarni@college.edu.in',
-      phone: '9845123401',
-      department: 'CSE',
-      semester: 5,
-    },
-    attendancePattern: ['present', 'present', 'present', 'present', 'present', 'absent'],
-    marks: [
-      { subjectName: 'Data Structures & Algorithms', maxMarks: 100, obtainedMarks: 94 },
-      { subjectName: 'Operating Systems', maxMarks: 100, obtainedMarks: 91 },
-      { subjectName: 'Database Management Systems', maxMarks: 100, obtainedMarks: 92 },
-    ],
-  },
-  {
-    profile: {
-      fullName: 'Meera Nair',
-      usn: '1BM23AI029',
-      email: 'meera.nair@college.edu.in',
-      phone: '9880456712',
-      department: 'AI & ML',
-      semester: 5,
-    },
-    attendancePattern: ['present', 'present', 'present', 'present', 'present', 'present'],
-    marks: [
-      { subjectName: 'Machine Learning Foundations', maxMarks: 100, obtainedMarks: 88 },
-      { subjectName: 'Linear Algebra & Probability', maxMarks: 100, obtainedMarks: 84 },
-      { subjectName: 'Python for Data Science', maxMarks: 100, obtainedMarks: 86 },
-    ],
-  },
-  {
-    profile: {
-      fullName: 'Rohan Deshmukh',
-      usn: '1BM24IS042',
-      email: 'rohan.deshmukh@college.edu.in',
-      phone: '9741238904',
-      department: 'ISE',
-      semester: 3,
-    },
-    attendancePattern: ['present', 'absent', 'present', 'absent', 'present', 'present'],
-    marks: [
-      { subjectName: 'Object-Oriented Programming', maxMarks: 100, obtainedMarks: 78 },
-      { subjectName: 'Computer Organization', maxMarks: 100, obtainedMarks: 72 },
-      { subjectName: 'Discrete Mathematics', maxMarks: 100, obtainedMarks: 75 },
-    ],
-  },
-  {
-    profile: {
-      fullName: 'Ananya Sharma',
-      usn: '1BM22EC018',
-      email: 'ananya.sharma@college.edu.in',
-      phone: '9900876521',
-      department: 'ECE',
-      semester: 7,
-    },
-    attendancePattern: ['present', 'present', 'present', 'absent', 'present', 'present'],
-    marks: [
-      { subjectName: 'Digital Signal Processing', maxMarks: 100, obtainedMarks: 82 },
-      { subjectName: 'VLSI Design', maxMarks: 100, obtainedMarks: 85 },
-      { subjectName: 'Embedded Systems', maxMarks: 100, obtainedMarks: 80 },
-    ],
-  },
-  {
-    profile: {
-      fullName: 'Karthik Gowda',
-      usn: '1BM23ME031',
-      email: 'karthik.gowda@college.edu.in',
-      phone: '9611349872',
-      department: 'ME',
-      semester: 4,
-    },
-    attendancePattern: ['absent', 'present', 'absent', 'present', 'absent', 'present'],
-    marks: [
-      { subjectName: 'Thermodynamics', maxMarks: 100, obtainedMarks: 64 },
-      { subjectName: 'Fluid Mechanics', maxMarks: 100, obtainedMarks: 61 },
-      { subjectName: 'Strength of Materials', maxMarks: 100, obtainedMarks: 68 },
-    ],
-  },
-  {
-    profile: {
-      fullName: 'Divya Krishnan',
-      usn: '1BM24CV009',
-      email: 'divya.krishnan@college.edu.in',
-      phone: '9448761230',
-      department: 'Civil',
-      semester: 2,
-    },
-    attendancePattern: ['present', 'present', 'present', 'present', 'absent', 'present'],
-    marks: [
-      { subjectName: 'Engineering Mechanics', maxMarks: 100, obtainedMarks: 58 },
-      { subjectName: 'Surveying Principles', maxMarks: 100, obtainedMarks: 54 },
-      { subjectName: 'Building Materials', maxMarks: 100, obtainedMarks: 56 },
-    ],
-  },
-];
+export interface ImportBackupSummary {
+  studentsImported: number;
+  studentsSkipped: number;
+  attendanceImported: number;
+  gradesImported: number;
+  mode: 'merge' | 'replace';
+}
+
+export interface MigrationSummary {
+  migratedStudents: number;
+  migratedAttendance: number;
+  migratedGrades: number;
+}
+
+export const ATTENDANCE_THRESHOLD = 75;
+
+// Legacy localStorage keys for safe one-time migration into IndexedDB
+const LEGACY_STUDENTS_KEY = 'studenthub_records_v1';
+const LEGACY_ATTENDANCE_KEY = 'studenthub_attendance_v1';
+const LEGACY_MARKS_KEY = 'studenthub_marks_v1';
+const MIGRATION_FLAG_KEY = 'studenthub_idb_migrated_v1';
 
 /**
- * StudentManager Class — Coordinates relational OOP collections of:
- *   - Student[]
- *   - AttendanceRecord[]
- *   - SubjectMark[]
- * with validation, sorting, filtering, grade/attendance calculations,
- * referential integrity on delete/edit, CSV export, and LocalStorage persistence.
+ * StudentManager Class — Coordinates relational OOP collections backed by
+ * IndexedDB (`StudentHubDB`) as the authoritative primary data store:
+ *   - students (Student[])
+ *   - attendance (AttendanceRecord[])
+ *   - grades (SubjectMark[])
+ *   - departments (DepartmentRecord[])
+ *   - semesters (SemesterRecord[])
  */
 export class StudentManager {
+  private readonly db: StudentHubDB;
   private students: Student[] = [];
   private attendanceRecords: AttendanceRecord[] = [];
   private marksRecords: SubjectMark[] = [];
+  private departments: DepartmentRecord[] = ENGINEERING_DEPARTMENTS.map((d) => ({
+    code: d.code,
+    name: d.name,
+  }));
+  private semesters: SemesterRecord[] = SEMESTERS.map((s) => ({
+    semester: s,
+    label: `Semester ${s}`,
+  }));
 
-  private readonly studentsKey: string;
-  private readonly attendanceKey: string;
-  private readonly marksKey: string;
-
-  constructor(
-    studentsKey: string = STUDENTS_STORAGE_KEY,
-    attendanceKey: string = ATTENDANCE_STORAGE_KEY,
-    marksKey: string = MARKS_STORAGE_KEY
-  ) {
-    this.studentsKey = studentsKey;
-    this.attendanceKey = attendanceKey;
-    this.marksKey = marksKey;
-    this.loadFromStorage();
-  }
-
-  /**
-   * Loads students, attendance records, and subject marks from LocalStorage
-   * and strips any orphaned relational records.
-   */
-  public loadFromStorage(): Student[] {
-    try {
-      const rawStudents = window.localStorage.getItem(this.studentsKey);
-      if (rawStudents) {
-        const parsed: unknown = JSON.parse(rawStudents);
-        if (Array.isArray(parsed)) {
-          const hydrated: Student[] = [];
-          const seenUsns = new Set<string>();
-          for (const item of parsed) {
-            const student = Student.fromPlainObject(item as Partial<SerializedStudent>);
-            if (student && !seenUsns.has(student.usn)) {
-              seenUsns.add(student.usn);
-              hydrated.push(student);
-            }
-          }
-          this.students = hydrated;
-        }
-      }
-    } catch {
-      this.students = [];
-    }
-
-    const validStudentIds = new Set(this.students.map((s) => s.id));
-
-    try {
-      const rawAttendance = window.localStorage.getItem(this.attendanceKey);
-      if (rawAttendance) {
-        const parsed: unknown = JSON.parse(rawAttendance);
-        if (Array.isArray(parsed)) {
-          const hydrated: AttendanceRecord[] = [];
-          const seenKeys = new Set<string>();
-          for (const item of parsed) {
-            const rec = AttendanceRecord.fromPlainObject(
-              item as Partial<SerializedAttendanceRecord>
-            );
-            if (rec && validStudentIds.has(rec.studentId)) {
-              const dedupeKey = `${rec.studentId}__${rec.date}`;
-              if (!seenKeys.has(dedupeKey)) {
-                seenKeys.add(dedupeKey);
-                hydrated.push(rec);
-              }
-            }
-          }
-          this.attendanceRecords = hydrated;
-        }
-      }
-    } catch {
-      this.attendanceRecords = [];
-    }
-
-    try {
-      const rawMarks = window.localStorage.getItem(this.marksKey);
-      if (rawMarks) {
-        const parsed: unknown = JSON.parse(rawMarks);
-        if (Array.isArray(parsed)) {
-          const hydrated: SubjectMark[] = [];
-          for (const item of parsed) {
-            const mark = SubjectMark.fromPlainObject(
-              item as Partial<SerializedSubjectMark>
-            );
-            if (mark && validStudentIds.has(mark.studentId)) {
-              hydrated.push(mark);
-            }
-          }
-          this.marksRecords = hydrated;
-        }
-      }
-    } catch {
-      this.marksRecords = [];
-    }
-
-    return this.getAllStudents();
-  }
-
-  public saveToStorage(): void {
-    try {
-      window.localStorage.setItem(
-        this.studentsKey,
-        JSON.stringify(this.students.map((s) => s.toPlainObject()))
-      );
-      window.localStorage.setItem(
-        this.attendanceKey,
-        JSON.stringify(this.attendanceRecords.map((a) => a.toPlainObject()))
-      );
-      window.localStorage.setItem(
-        this.marksKey,
-        JSON.stringify(this.marksRecords.map((m) => m.toPlainObject()))
-      );
-    } catch {
-      // Gracefully ignore storage quota / private mode errors
-    }
+  constructor(database: StudentHubDB = new StudentHubDB()) {
+    this.db = database;
   }
 
   // ---------------------------------------------------------------------------
-  // Student Validation & CRUD
+  // IndexedDB Initialization, Loading & Safe LocalStorage Migration
+  // ---------------------------------------------------------------------------
+
+  /**
+   * Opens IndexedDB, runs safe one-time migration from legacy localStorage
+   * without creating duplicates, and loads all five object stores.
+   */
+  public async initialize(): Promise<MigrationSummary> {
+    await this.db.open();
+    await this.reloadFromDatabase();
+    const migration = await this.migrateFromLegacyLocalStorage();
+    if (
+      migration.migratedStudents > 0 ||
+      migration.migratedAttendance > 0 ||
+      migration.migratedGrades > 0
+    ) {
+      await this.reloadFromDatabase();
+    }
+    return migration;
+  }
+
+  /**
+   * Hydrates OOP class instances directly from all five IndexedDB object stores.
+   */
+  public async reloadFromDatabase(): Promise<void> {
+    const snapshot = await this.db.loadAll();
+
+    const hydratedStudents: Student[] = [];
+    const seenUsns = new Set<string>();
+    for (const raw of snapshot.students) {
+      const student = Student.fromPlainObject(raw);
+      if (student && !seenUsns.has(student.usn)) {
+        seenUsns.add(student.usn);
+        hydratedStudents.push(student);
+      }
+    }
+    hydratedStudents.sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    );
+    this.students = hydratedStudents;
+
+    const validStudentIds = new Set(this.students.map((s) => s.id));
+
+    const hydratedAttendance: AttendanceRecord[] = [];
+    const seenAttKeys = new Set<string>();
+    for (const raw of snapshot.attendance) {
+      const rec = AttendanceRecord.fromPlainObject(raw);
+      if (rec && validStudentIds.has(rec.studentId)) {
+        const key = `${rec.studentId}__${rec.date}`;
+        if (!seenAttKeys.has(key)) {
+          seenAttKeys.add(key);
+          hydratedAttendance.push(rec);
+        }
+      }
+    }
+    this.attendanceRecords = hydratedAttendance;
+
+    const hydratedMarks: SubjectMark[] = [];
+    for (const raw of snapshot.grades) {
+      const mark = SubjectMark.fromPlainObject(raw);
+      if (mark && validStudentIds.has(mark.studentId)) {
+        hydratedMarks.push(mark);
+      }
+    }
+    this.marksRecords = hydratedMarks;
+
+    if (snapshot.departments.length > 0) {
+      this.departments = snapshot.departments;
+    }
+    if (snapshot.semesters.length > 0) {
+      this.semesters = snapshot.semesters;
+    }
+  }
+
+  /**
+   * Migrates any legacy localStorage records into IndexedDB safely without duplicates.
+   * Clears legacy keys once committed so deleted IndexedDB records never resurrect.
+   */
+  private async migrateFromLegacyLocalStorage(): Promise<MigrationSummary> {
+    const empty: MigrationSummary = {
+      migratedStudents: 0,
+      migratedAttendance: 0,
+      migratedGrades: 0,
+    };
+
+    try {
+      if (typeof window === 'undefined' || !window.localStorage) {
+        return empty;
+      }
+
+      const rawStudents = window.localStorage.getItem(LEGACY_STUDENTS_KEY);
+      const rawAttendance = window.localStorage.getItem(LEGACY_ATTENDANCE_KEY);
+      const rawMarks = window.localStorage.getItem(LEGACY_MARKS_KEY);
+
+      if (!rawStudents && !rawAttendance && !rawMarks) {
+        window.localStorage.setItem(MIGRATION_FLAG_KEY, 'done');
+        return empty;
+      }
+
+      const parsedStudents: unknown = rawStudents ? JSON.parse(rawStudents) : [];
+      const parsedAttendance: unknown = rawAttendance
+        ? JSON.parse(rawAttendance)
+        : [];
+      const parsedMarks: unknown = rawMarks ? JSON.parse(rawMarks) : [];
+
+      const backupLike: StudentHubBackupPayload = {
+        app: 'StudentHub',
+        schemaVersion: 1,
+        exportedAt: new Date().toISOString(),
+        data: {
+          students: Array.isArray(parsedStudents)
+            ? (parsedStudents as SerializedStudent[])
+            : [],
+          attendance: Array.isArray(parsedAttendance)
+            ? (parsedAttendance as SerializedAttendanceRecord[])
+            : [],
+          grades: Array.isArray(parsedMarks)
+            ? (parsedMarks as SerializedSubjectMark[])
+            : [],
+          departments: this.departments,
+          semesters: this.semesters,
+        },
+      };
+
+      const result = await this.importBackupObject(backupLike, 'merge');
+
+      if (result.success && result.data) {
+        // Clear legacy localStorage keys after successful IndexedDB commit
+        window.localStorage.removeItem(LEGACY_STUDENTS_KEY);
+        window.localStorage.removeItem(LEGACY_ATTENDANCE_KEY);
+        window.localStorage.removeItem(LEGACY_MARKS_KEY);
+        window.localStorage.setItem(MIGRATION_FLAG_KEY, 'done');
+
+        return {
+          migratedStudents: result.data.studentsImported,
+          migratedAttendance: result.data.attendanceImported,
+          migratedGrades: result.data.gradesImported,
+        };
+      }
+    } catch {
+      // Never block app startup on malformed legacy localStorage data
+    }
+
+    return empty;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Student Validation & IndexedDB CRUD
   // ---------------------------------------------------------------------------
 
   public isDuplicateUsn(usn: string, excludeId?: string): boolean {
@@ -389,7 +367,7 @@ export class StudentManager {
       errors.phone = 'Enter a valid 10 to 15 digit phone number.';
     }
 
-    if (!ENGINEERING_DEPARTMENTS.some((d) => d.code === input.department)) {
+    if (!this.departments.some((d) => d.code === input.department)) {
       errors.department = 'Please select a valid engineering department.';
     }
 
@@ -401,7 +379,7 @@ export class StudentManager {
     return errors;
   }
 
-  public addStudent(input: StudentInput): OperationResult<Student> {
+  public async addStudent(input: StudentInput): Promise<OperationResult<Student>> {
     const fieldErrors = this.validateInput(input);
     if (Object.keys(fieldErrors).length > 0) {
       return {
@@ -411,13 +389,27 @@ export class StudentManager {
       };
     }
 
-    const student = new Student(input);
-    this.students = [student, ...this.students];
-    this.saveToStorage();
-    return { success: true, data: student };
+    try {
+      const student = new Student(input);
+      await this.db.putStudent(student.toPlainObject());
+      await this.reloadFromDatabase();
+      const persisted = this.getStudentById(student.id) ?? student;
+      return { success: true, data: persisted };
+    } catch (err) {
+      return {
+        success: false,
+        error:
+          err instanceof Error
+            ? `Failed to save student to IndexedDB: ${err.message}`
+            : 'Failed to save student record to IndexedDB.',
+      };
+    }
   }
 
-  public updateStudent(id: string, input: StudentInput): OperationResult<Student> {
+  public async updateStudent(
+    id: string,
+    input: StudentInput
+  ): Promise<OperationResult<Student>> {
     const target = this.students.find((student) => student.id === id);
     if (!target) {
       return { success: false, error: 'Student record could not be found.' };
@@ -432,28 +424,48 @@ export class StudentManager {
       };
     }
 
-    // Preserves target.id so all linked attendance and marks remain synced
-    target.updateDetails(input);
-    this.saveToStorage();
-    return { success: true, data: target };
+    try {
+      const updated = new Student({
+        ...target.toPlainObject(),
+      });
+      updated.updateDetails(input);
+      await this.db.putStudent(updated.toPlainObject());
+      await this.reloadFromDatabase();
+      const persisted = this.getStudentById(id) ?? updated;
+      return { success: true, data: persisted };
+    } catch (err) {
+      return {
+        success: false,
+        error:
+          err instanceof Error
+            ? `Failed to update student in IndexedDB: ${err.message}`
+            : 'Failed to update student record in IndexedDB.',
+      };
+    }
   }
 
   /**
-   * Deletes a Student object and cascades deletion to linked attendance and marks.
+   * Atomically deletes a Student and cascades removal to linked attendance & grades in IndexedDB.
    */
-  public deleteStudent(id: string): OperationResult<Student> {
+  public async deleteStudent(id: string): Promise<OperationResult<Student>> {
     const target = this.students.find((student) => student.id === id);
     if (!target) {
       return { success: false, error: 'Student record could not be found.' };
     }
 
-    this.students = this.students.filter((student) => student.id !== id);
-    this.attendanceRecords = this.attendanceRecords.filter(
-      (record) => record.studentId !== id
-    );
-    this.marksRecords = this.marksRecords.filter((mark) => mark.studentId !== id);
-    this.saveToStorage();
-    return { success: true, data: target };
+    try {
+      await this.db.deleteStudentCascade(id);
+      await this.reloadFromDatabase();
+      return { success: true, data: target };
+    } catch (err) {
+      return {
+        success: false,
+        error:
+          err instanceof Error
+            ? `Failed to delete student from IndexedDB: ${err.message}`
+            : 'Failed to delete student record from IndexedDB.',
+      };
+    }
   }
 
   public getAllStudents(): Student[] {
@@ -462,6 +474,22 @@ export class StudentManager {
 
   public getStudentById(id: string): Student | undefined {
     return this.students.find((student) => student.id === id);
+  }
+
+  public getStorageCounts(): {
+    students: number;
+    attendance: number;
+    grades: number;
+    departments: number;
+    semesters: number;
+  } {
+    return {
+      students: this.students.length,
+      attendance: this.attendanceRecords.length,
+      grades: this.marksRecords.length,
+      departments: this.departments.length,
+      semesters: this.semesters.length,
+    };
   }
 
   // ---------------------------------------------------------------------------
@@ -478,10 +506,14 @@ export class StudentManager {
         sorted.sort((a, b) => b.fullName.localeCompare(a.fullName));
         break;
       case 'usn-asc':
-        sorted.sort((a, b) => a.usn.localeCompare(b.usn, undefined, { numeric: true }));
+        sorted.sort((a, b) =>
+          a.usn.localeCompare(b.usn, undefined, { numeric: true })
+        );
         break;
       case 'usn-desc':
-        sorted.sort((a, b) => b.usn.localeCompare(a.usn, undefined, { numeric: true }));
+        sorted.sort((a, b) =>
+          b.usn.localeCompare(a.usn, undefined, { numeric: true })
+        );
         break;
       case 'semester-asc':
         sorted.sort(
@@ -518,14 +550,14 @@ export class StudentManager {
   }
 
   // ---------------------------------------------------------------------------
-  // Attendance Management
+  // Attendance Management (Persisted to IndexedDB `attendance` store)
   // ---------------------------------------------------------------------------
 
-  public markAttendance(
+  public async markAttendance(
     studentId: string,
     date: string,
     status: AttendanceStatus
-  ): OperationResult<AttendanceRecord, never> {
+  ): Promise<OperationResult<AttendanceRecord, never>> {
     if (!this.getStudentById(studentId)) {
       return { success: false, error: 'Student not found.' };
     }
@@ -533,60 +565,69 @@ export class StudentManager {
       return { success: false, error: 'Please select a valid date.' };
     }
 
-    const existing = this.attendanceRecords.find(
-      (record) => record.studentId === studentId && record.date === date
-    );
+    try {
+      const existing = this.attendanceRecords.find(
+        (record) => record.studentId === studentId && record.date === date
+      );
 
-    if (existing) {
-      existing.setStatus(status);
-      this.saveToStorage();
-      return { success: true, data: existing };
+      const record = existing
+        ? new AttendanceRecord({
+            ...existing.toPlainObject(),
+            status,
+            updatedAt: new Date().toISOString(),
+          })
+        : new AttendanceRecord({ studentId, date, status });
+
+      await this.db.putAttendance(record.toPlainObject());
+      await this.reloadFromDatabase();
+      return { success: true, data: record };
+    } catch (err) {
+      return {
+        success: false,
+        error:
+          err instanceof Error
+            ? `Failed to save attendance: ${err.message}`
+            : 'Failed to save attendance record.',
+      };
     }
-
-    const record = new AttendanceRecord({ studentId, date, status });
-    this.attendanceRecords = [record, ...this.attendanceRecords];
-    this.saveToStorage();
-    return { success: true, data: record };
   }
 
-  public markAllAttendanceForDate(
+  public async markAllAttendanceForDate(
     studentIds: string[],
     date: string,
     status: AttendanceStatus
-  ): number {
+  ): Promise<number> {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return 0;
-    let updatedCount = 0;
 
+    const batch: SerializedAttendanceRecord[] = [];
     for (const studentId of studentIds) {
       if (!this.getStudentById(studentId)) continue;
       const existing = this.attendanceRecords.find(
         (record) => record.studentId === studentId && record.date === date
       );
-      if (existing) {
-        existing.setStatus(status);
-      } else {
-        this.attendanceRecords = [
-          new AttendanceRecord({ studentId, date, status }),
-          ...this.attendanceRecords,
-        ];
-      }
-      updatedCount += 1;
+      const record = existing
+        ? new AttendanceRecord({
+            ...existing.toPlainObject(),
+            status,
+            updatedAt: new Date().toISOString(),
+          })
+        : new AttendanceRecord({ studentId, date, status });
+      batch.push(record.toPlainObject());
     }
 
-    if (updatedCount > 0) {
-      this.saveToStorage();
+    if (batch.length > 0) {
+      await this.db.putAttendanceBatch(batch);
+      await this.reloadFromDatabase();
     }
-    return updatedCount;
+    return batch.length;
   }
 
-  public deleteAttendanceRecord(recordId: string): boolean {
-    const prevLen = this.attendanceRecords.length;
-    this.attendanceRecords = this.attendanceRecords.filter((r) => r.id !== recordId);
-    if (this.attendanceRecords.length !== prevLen) {
-      this.saveToStorage();
-      return true;
-    }
-    return false;
+  public async deleteAttendanceRecord(recordId: string): Promise<boolean> {
+    const exists = this.attendanceRecords.some((r) => r.id === recordId);
+    if (!exists) return false;
+    await this.db.deleteAttendance(recordId);
+    await this.reloadFromDatabase();
+    return true;
   }
 
   public getStudentAttendanceRecords(studentId: string): AttendanceRecord[] {
@@ -620,7 +661,10 @@ export class StudentManager {
 
     const presentCount = records.filter((r) => r.isPresent()).length;
     const absentCount = totalSessions - presentCount;
-    const percentage = GradeCalculator.calculatePercentage(presentCount, totalSessions);
+    const percentage = GradeCalculator.calculatePercentage(
+      presentCount,
+      totalSessions
+    );
 
     return {
       totalSessions,
@@ -668,7 +712,7 @@ export class StudentManager {
   }
 
   // ---------------------------------------------------------------------------
-  // Marks Management & Automatic Grade Calculation
+  // Marks & Grades Management (Persisted to IndexedDB `grades` store)
   // ---------------------------------------------------------------------------
 
   public validateMarkInput(
@@ -715,10 +759,10 @@ export class StudentManager {
     return errors;
   }
 
-  public addMark(
+  public async addMark(
     studentId: string,
     input: SubjectMarkInput
-  ): OperationResult<SubjectMark, MarkValidationErrors> {
+  ): Promise<OperationResult<SubjectMark, MarkValidationErrors>> {
     if (!this.getStudentById(studentId)) {
       return { success: false, error: 'Student record not found.' };
     }
@@ -732,16 +776,26 @@ export class StudentManager {
       };
     }
 
-    const mark = new SubjectMark({ studentId, ...input });
-    this.marksRecords = [...this.marksRecords, mark];
-    this.saveToStorage();
-    return { success: true, data: mark };
+    try {
+      const mark = new SubjectMark({ studentId, ...input });
+      await this.db.putGrade(mark.toPlainObject());
+      await this.reloadFromDatabase();
+      return { success: true, data: mark };
+    } catch (err) {
+      return {
+        success: false,
+        error:
+          err instanceof Error
+            ? `Failed to save marks to IndexedDB: ${err.message}`
+            : 'Failed to save marks to IndexedDB.',
+      };
+    }
   }
 
-  public updateMark(
+  public async updateMark(
     markId: string,
     input: SubjectMarkInput
-  ): OperationResult<SubjectMark, MarkValidationErrors> {
+  ): Promise<OperationResult<SubjectMark, MarkValidationErrors>> {
     const target = this.marksRecords.find((m) => m.id === markId);
     if (!target) {
       return { success: false, error: 'Subject mark record not found.' };
@@ -756,20 +810,44 @@ export class StudentManager {
       };
     }
 
-    target.updateMark(input);
-    this.saveToStorage();
-    return { success: true, data: target };
+    try {
+      const updated = new SubjectMark({ ...target.toPlainObject() });
+      updated.updateMark(input);
+      await this.db.putGrade(updated.toPlainObject());
+      await this.reloadFromDatabase();
+      return { success: true, data: updated };
+    } catch (err) {
+      return {
+        success: false,
+        error:
+          err instanceof Error
+            ? `Failed to update marks in IndexedDB: ${err.message}`
+            : 'Failed to update marks in IndexedDB.',
+      };
+    }
   }
 
-  public deleteMark(markId: string): OperationResult<SubjectMark, never> {
+  public async deleteMark(
+    markId: string
+  ): Promise<OperationResult<SubjectMark, never>> {
     const target = this.marksRecords.find((m) => m.id === markId);
     if (!target) {
       return { success: false, error: 'Subject mark record not found.' };
     }
 
-    this.marksRecords = this.marksRecords.filter((m) => m.id !== markId);
-    this.saveToStorage();
-    return { success: true, data: target };
+    try {
+      await this.db.deleteGrade(markId);
+      await this.reloadFromDatabase();
+      return { success: true, data: target };
+    } catch (err) {
+      return {
+        success: false,
+        error:
+          err instanceof Error
+            ? `Failed to delete marks from IndexedDB: ${err.message}`
+            : 'Failed to delete marks from IndexedDB.',
+      };
+    }
   }
 
   public getStudentMarks(studentId: string): SubjectMark[] {
@@ -803,18 +881,18 @@ export class StudentManager {
   }
 
   // ---------------------------------------------------------------------------
-  // Dashboard Statistics & Charts Data
+  // Dashboard Statistics (Computed from IndexedDB Stores)
   // ---------------------------------------------------------------------------
 
   public getDashboardStats(): DashboardStats {
     const countsByDept = new Map<DepartmentCode, number>();
-    for (const dept of ENGINEERING_DEPARTMENTS) {
+    for (const dept of this.departments) {
       countsByDept.set(dept.code, 0);
     }
 
     const countsBySem = new Map<number, number>();
-    for (const sem of SEMESTERS) {
-      countsBySem.set(sem, 0);
+    for (const sem of this.semesters) {
+      countsBySem.set(sem.semester, 0);
     }
 
     const countsByGrade = new Map<LetterGrade, number>();
@@ -833,12 +911,18 @@ export class StudentManager {
         student.department,
         (countsByDept.get(student.department) ?? 0) + 1
       );
-      countsBySem.set(student.semester, (countsBySem.get(student.semester) ?? 0) + 1);
+      countsBySem.set(
+        student.semester,
+        (countsBySem.get(student.semester) ?? 0) + 1
+      );
 
       const academic = this.getStudentAcademicSummary(student.id);
       if (academic.grade) {
         gradedStudentsCount += 1;
-        countsByGrade.set(academic.grade, (countsByGrade.get(academic.grade) ?? 0) + 1);
+        countsByGrade.set(
+          academic.grade,
+          (countsByGrade.get(academic.grade) ?? 0) + 1
+        );
       }
 
       const attendance = this.getStudentAttendanceSummary(student.id);
@@ -851,18 +935,16 @@ export class StudentManager {
       (a, b) => (a.attendance.percentage ?? 0) - (b.attendance.percentage ?? 0)
     );
 
-    const departmentBreakdown: DepartmentStat[] = ENGINEERING_DEPARTMENTS.map(
-      (dept) => ({
-        code: dept.code,
-        name: dept.name,
-        count: countsByDept.get(dept.code) ?? 0,
-      })
-    );
+    const departmentBreakdown: DepartmentStat[] = this.departments.map((dept) => ({
+      code: dept.code,
+      name: dept.name,
+      count: countsByDept.get(dept.code) ?? 0,
+    }));
 
-    const semesterDistribution: SemesterStat[] = SEMESTERS.map((sem) => ({
-      semester: sem,
-      label: `Sem ${sem}`,
-      count: countsBySem.get(sem) ?? 0,
+    const semesterDistribution: SemesterStat[] = this.semesters.map((sem) => ({
+      semester: sem.semester,
+      label: `Sem ${sem.semester}`,
+      count: countsBySem.get(sem.semester) ?? 0,
     }));
 
     const gradeDistribution: GradeStat[] = ALL_GRADES.map((grade) => ({
@@ -882,7 +964,7 @@ export class StudentManager {
     return {
       totalStudents: this.students.length,
       activeDepartments,
-      totalAvailableDepartments: ENGINEERING_DEPARTMENTS.length,
+      totalAvailableDepartments: this.departments.length,
       departmentBreakdown,
       semesterDistribution,
       gradeDistribution,
@@ -894,68 +976,229 @@ export class StudentManager {
   }
 
   // ---------------------------------------------------------------------------
-  // Sample Data Seeding (Students + Attendance + Subject Marks)
+  // Complete JSON Backup & Restore (Cross-Origin Transfer Support)
   // ---------------------------------------------------------------------------
 
-  public loadSampleData(): number {
-    let addedCount = 0;
-    const baseTime = Date.now();
-    const today = new Date();
-
-    const formatDateOffset = (daysAgo: number): string => {
-      const d = new Date(today);
-      d.setDate(d.getDate() - daysAgo);
-      const y = d.getFullYear();
-      const m = String(d.getMonth() + 1).padStart(2, '0');
-      const day = String(d.getDate()).padStart(2, '0');
-      return `${y}-${m}-${day}`;
+  public async exportBackupJson(): Promise<string> {
+    const snapshot = await this.db.loadAll();
+    const payload: StudentHubBackupPayload = {
+      app: 'StudentHub',
+      schemaVersion: 1,
+      exportedAt: new Date().toISOString(),
+      data: {
+        students: snapshot.students,
+        attendance: snapshot.attendance,
+        grades: snapshot.grades,
+        departments: snapshot.departments,
+        semesters: snapshot.semesters,
+      },
     };
+    return JSON.stringify(payload, null, 2);
+  }
 
-    const orderedSeeds = [...SAMPLE_STUDENT_SEEDS].reverse();
-
-    orderedSeeds.forEach((seed, index) => {
-      if (!this.isDuplicateUsn(seed.profile.usn)) {
-        const timestamp = new Date(
-          baseTime - (orderedSeeds.length - index) * 60_000
-        ).toISOString();
-        const student = new Student({
-          ...seed.profile,
-          createdAt: timestamp,
-          updatedAt: timestamp,
-        });
-        this.students = [student, ...this.students];
-
-        // Seed 6 recent days of attendance for each student
-        seed.attendancePattern.forEach((status, dayIdx) => {
-          const dateStr = formatDateOffset(dayIdx);
-          this.attendanceRecords.push(
-            new AttendanceRecord({
-              studentId: student.id,
-              date: dateStr,
-              status,
-            })
-          );
-        });
-
-        // Seed subject-wise marks for each student
-        seed.marks.forEach((markInput) => {
-          this.marksRecords.push(
-            new SubjectMark({
-              studentId: student.id,
-              ...markInput,
-            })
-          );
-        });
-
-        addedCount += 1;
-      }
-    });
-
-    if (addedCount > 0) {
-      this.saveToStorage();
+  public async importBackupJson(
+    rawJson: string,
+    mode: 'merge' | 'replace' = 'merge'
+  ): Promise<OperationResult<ImportBackupSummary, never>> {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(rawJson);
+    } catch {
+      return {
+        success: false,
+        error: 'The selected file is not valid JSON. Please choose a StudentHub backup file.',
+      };
     }
 
-    return addedCount;
+    return this.importBackupObject(parsed, mode);
+  }
+
+  private async importBackupObject(
+    parsed: unknown,
+    mode: 'merge' | 'replace'
+  ): Promise<OperationResult<ImportBackupSummary, never>> {
+    if (!parsed || typeof parsed !== 'object') {
+      return {
+        success: false,
+        error: 'Backup file format is unrecognized.',
+      };
+    }
+
+    const root = parsed as Record<string, unknown>;
+    const container =
+      root.data && typeof root.data === 'object'
+        ? (root.data as Record<string, unknown>)
+        : root;
+
+    const rawStudents = Array.isArray(container.students)
+      ? container.students
+      : null;
+    const rawAttendance = Array.isArray(container.attendance)
+      ? container.attendance
+      : [];
+    const rawGrades = Array.isArray(container.grades)
+      ? container.grades
+      : Array.isArray(container.marks)
+      ? container.marks
+      : [];
+
+    if (!rawStudents) {
+      return {
+        success: false,
+        error: 'Backup file is missing a valid "students" array.',
+      };
+    }
+
+    // Build lookup of existing records when merging to prevent duplicates and ID collisions
+    const existingByUsn = new Map<string, Student>();
+    const existingStudentIds = new Set<string>();
+    const existingAttKeys = new Set<string>();
+    const existingAttIds = new Set<string>();
+    const existingGradeKeys = new Set<string>();
+    const existingGradeIds = new Set<string>();
+
+    if (mode === 'merge') {
+      for (const s of this.students) {
+        existingByUsn.set(s.usn, s);
+        existingStudentIds.add(s.id);
+      }
+      for (const a of this.attendanceRecords) {
+        existingAttKeys.add(`${a.studentId}__${a.date}`);
+        existingAttIds.add(a.id);
+      }
+      for (const m of this.marksRecords) {
+        existingGradeKeys.add(`${m.studentId}__${m.subjectName.toLowerCase()}`);
+        existingGradeIds.add(m.id);
+      }
+    }
+
+    // Map incoming student IDs -> target persisted student IDs
+    const idRemap = new Map<string, string>();
+    const seenIncomingUsns = new Set<string>();
+    const studentsToWrite: SerializedStudent[] = [];
+    let studentsSkipped = 0;
+
+    for (const item of rawStudents) {
+      const candidate = Student.fromPlainObject(
+        item as Partial<SerializedStudent>
+      );
+      if (!candidate) continue;
+      if (seenIncomingUsns.has(candidate.usn)) {
+        studentsSkipped += 1;
+        continue;
+      }
+      seenIncomingUsns.add(candidate.usn);
+
+      const existing = existingByUsn.get(candidate.usn);
+      if (mode === 'merge' && existing) {
+        // Skip duplicate USN student, remap any linked records to existing student ID
+        idRemap.set(candidate.id, existing.id);
+        studentsSkipped += 1;
+        continue;
+      }
+
+      const finalStudent =
+        mode === 'merge' && existingStudentIds.has(candidate.id)
+          ? new Student({
+              ...candidate.toPlainObject(),
+              id: undefined,
+            })
+          : candidate;
+
+      existingStudentIds.add(finalStudent.id);
+      idRemap.set(candidate.id, finalStudent.id);
+      studentsToWrite.push(finalStudent.toPlainObject());
+    }
+
+    const attendanceToWrite: SerializedAttendanceRecord[] = [];
+    const seenNewAttKeys = new Set<string>();
+
+    for (const item of rawAttendance) {
+      const candidate = AttendanceRecord.fromPlainObject(
+        item as Partial<SerializedAttendanceRecord>
+      );
+      if (!candidate) continue;
+      const mappedStudentId = idRemap.get(candidate.studentId);
+      if (!mappedStudentId) continue;
+
+      const key = `${mappedStudentId}__${candidate.date}`;
+      if (existingAttKeys.has(key) || seenNewAttKeys.has(key)) continue;
+      seenNewAttKeys.add(key);
+
+      const keepOriginalId =
+        mappedStudentId === candidate.studentId &&
+        !(mode === 'merge' && existingAttIds.has(candidate.id));
+
+      const hydrated = new AttendanceRecord({
+        id: keepOriginalId ? candidate.id : undefined,
+        studentId: mappedStudentId,
+        date: candidate.date,
+        status: candidate.status,
+        updatedAt: candidate.updatedAt,
+      });
+      existingAttIds.add(hydrated.id);
+      attendanceToWrite.push(hydrated.toPlainObject());
+    }
+
+    const gradesToWrite: SerializedSubjectMark[] = [];
+    const seenNewGradeKeys = new Set<string>();
+
+    for (const item of rawGrades) {
+      const candidate = SubjectMark.fromPlainObject(
+        item as Partial<SerializedSubjectMark>
+      );
+      if (!candidate) continue;
+      const mappedStudentId = idRemap.get(candidate.studentId);
+      if (!mappedStudentId) continue;
+
+      const key = `${mappedStudentId}__${candidate.subjectName.toLowerCase()}`;
+      if (existingGradeKeys.has(key) || seenNewGradeKeys.has(key)) continue;
+      seenNewGradeKeys.add(key);
+
+      const keepOriginalId =
+        mappedStudentId === candidate.studentId &&
+        !(mode === 'merge' && existingGradeIds.has(candidate.id));
+
+      const hydrated = new SubjectMark({
+        id: keepOriginalId ? candidate.id : undefined,
+        studentId: mappedStudentId,
+        subjectName: candidate.subjectName,
+        maxMarks: candidate.maxMarks,
+        obtainedMarks: candidate.obtainedMarks,
+        updatedAt: candidate.updatedAt,
+      });
+      existingGradeIds.add(hydrated.id);
+      gradesToWrite.push(hydrated.toPlainObject());
+    }
+
+    try {
+      await this.db.writeBatch({
+        students: studentsToWrite,
+        attendance: attendanceToWrite,
+        grades: gradesToWrite,
+        replaceExisting: mode === 'replace',
+      });
+      await this.reloadFromDatabase();
+
+      return {
+        success: true,
+        data: {
+          studentsImported: studentsToWrite.length,
+          studentsSkipped,
+          attendanceImported: attendanceToWrite.length,
+          gradesImported: gradesToWrite.length,
+          mode,
+        },
+      };
+    } catch (err) {
+      return {
+        success: false,
+        error:
+          err instanceof Error
+            ? `Failed to import backup into IndexedDB: ${err.message}`
+            : 'Failed to import backup into IndexedDB.',
+      };
+    }
   }
 
   // ---------------------------------------------------------------------------

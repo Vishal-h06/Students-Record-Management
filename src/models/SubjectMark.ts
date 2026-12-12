@@ -9,6 +9,8 @@ export interface SubjectMarkInput {
 export interface SerializedSubjectMark extends SubjectMarkInput {
   id: string;
   studentId: string;
+  percentage?: number;
+  grade?: LetterGrade;
   updatedAt: string;
 }
 
@@ -103,6 +105,8 @@ export class SubjectMark {
       subjectName: this.subjectName,
       maxMarks: this.maxMarks,
       obtainedMarks: this.obtainedMarks,
+      percentage: this.getPercentage(),
+      grade: this.getGrade(),
       updatedAt: this.updatedAt,
     };
   }

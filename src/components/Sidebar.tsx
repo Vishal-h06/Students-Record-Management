@@ -1,5 +1,6 @@
 import {
   CalendarCheck,
+  Database,
   GraduationCap,
   LayoutDashboard,
   LogOut,
@@ -21,6 +22,7 @@ interface SidebarProps {
   lowAttendanceCount: number;
   isDarkMode: boolean;
   onToggleDarkMode: () => void;
+  onOpenBackup: () => void;
   session?: AuthSession | null;
   onLogout?: () => void;
   mobileOpen: boolean;
@@ -45,6 +47,7 @@ export function Sidebar({
   lowAttendanceCount,
   isDarkMode,
   onToggleDarkMode,
+  onOpenBackup,
   session,
   onLogout,
   mobileOpen,
@@ -134,8 +137,28 @@ export function Sidebar({
         })}
       </nav>
 
-      {/* Theme Toggle & Quiet Academic Footer */}
-      <div className="px-4 py-4 border-t border-[#49664B]/12 dark:border-[#8FA98E]/14 space-y-3">
+      {/* Backup, Theme Toggle & Quiet Academic Footer */}
+      <div className="px-4 py-4 border-t border-[#49664B]/12 dark:border-[#8FA98E]/14 space-y-2.5">
+        <button
+          type="button"
+          onClick={() => {
+            onCloseMobile();
+            onOpenBackup();
+          }}
+          className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-xs font-medium text-[#29382D] dark:text-[#F1EFE6] bg-[#F7F5EC] dark:bg-[#131915] border border-[#49664B]/15 dark:border-[#8FA98E]/18 hover:bg-[#E3EADF]/60 dark:hover:bg-[#243028] transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#789477]"
+        >
+          <span className="flex items-center gap-2">
+            <Database
+              className="h-3.5 w-3.5 text-[#49664B] dark:text-[#94B293]"
+              aria-hidden="true"
+            />
+            <span>Backup & Restore</span>
+          </span>
+          <span className="text-[11px] font-mono text-[#5A6B5E] dark:text-[#A8B6AB]">
+            JSON
+          </span>
+        </button>
+
         <button
           type="button"
           onClick={onToggleDarkMode}
@@ -180,7 +203,7 @@ export function Sidebar({
             StudentHub Registry
           </p>
           <p className="mt-0.5 leading-relaxed">
-            Object-oriented records saved locally in your browser.
+            Persisted in browser IndexedDB with JSON backup support.
           </p>
         </div>
       </div>

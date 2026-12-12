@@ -1,4 +1,4 @@
-import { Save, X } from 'lucide-react';
+import { Loader2, Save, X } from 'lucide-react';
 import { FormEvent, useEffect, useState } from 'react';
 import { Student, StudentInput } from '../models/Student';
 import { OperationResult, ValidationErrors } from '../models/StudentManager';
@@ -7,7 +7,7 @@ import { StudentFormFields } from './StudentFormFields';
 interface EditStudentModalProps {
   student: Student | null;
   onClose: () => void;
-  onSave: (id: string, input: StudentInput) => OperationResult<Student>;
+  onSave: (id: string, input: StudentInput) => Promise<OperationResult<Student>>;
 }
 
 export function EditStudentModal({
@@ -24,6 +24,7 @@ export function EditStudentModal({
     semester: 1,
   });
   const [errors, setErrors] = useState<ValidationErrors>({});
+  const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
     if (student) {
@@ -62,14 +63,20 @@ export function EditStudentModal({
     }
   };
 
-  const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const result = onSave(student.id, values);
-    if (!result.success) {
-      setErrors(result.fieldErrors ?? {});
-      return;
+    if (isSaving) return;
+    setIsSaving(true);
+    try {
+      const result = await onSave(student.id, values);
+      if (!result.success) {
+        setErrors(result.fieldErrors ?? {});
+        return;
+      }
+      onClose();
+    } finally {
+      setIsSaving(false);
     }
-    onClose();
   };
 
   return (
@@ -127,10 +134,15 @@ export function EditStudentModal({
             </button>
             <button
               type="submit"
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-medium bg-[#49664B] dark:bg-[#5E8260] text-[#FFFEF9] hover:bg-[#3B543D] dark:hover:bg-[#4F7051] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#789477] focus-visible:ring-offset-2 focus-visible:ring-offset-[#FFFEF9] dark:focus-visible:ring-offset-[#1B231E]"
+              disabled={isSaving}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-medium bg-[#49664B] dark:bg-[#5E8260] text-[#FFFEF9] hover:bg-[#3B543D] dark:hover:bg-[#4F7051] disabled:opacity-60 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#789477] focus-visible:ring-offset-2 focus-visible:ring-offset-[#FFFEF9] dark:focus-visible:ring-offset-[#1B231E]"
             >
-              <Save className="h-4 w-4" aria-hidden="true" />
-              <span>Save Changes</span>
+              {isSaving ? (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <Save className="h-4 w-4" aria-hidden="true" />
+              )}
+              <span>{isSaving ? 'Saving...' : 'Save Changes'}</span>
             </button>
           </div>
         </form>
