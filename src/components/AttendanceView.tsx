@@ -34,6 +34,7 @@ interface AttendanceViewProps {
   onViewProfile: (student: Student, initialTab?: 'overview' | 'attendance' | 'marks') => void;
   onNavigateAdd: () => void;
   onImportBackup: () => void;
+  onLoadSampleStudents: () => void;
 }
 
 function getTodayIso(): string {
@@ -54,6 +55,7 @@ export function AttendanceView({
   onViewProfile,
   onNavigateAdd,
   onImportBackup,
+  onLoadSampleStudents,
 }: AttendanceViewProps) {
   const [selectedDate, setSelectedDate] = useState<string>(() => getTodayIso());
   const [selectedDepartment, setSelectedDepartment] = useState<string>('ALL');
@@ -82,6 +84,7 @@ export function AttendanceView({
         variant="no-records"
         onAddStudent={onNavigateAdd}
         onImportBackup={onImportBackup}
+        onLoadSampleStudents={onLoadSampleStudents}
       />
     );
   }

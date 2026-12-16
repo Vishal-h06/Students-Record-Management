@@ -372,15 +372,73 @@ export function StudentProfileModal({
                   </div>
                   <div>
                     <dt className="text-xs text-[#5A6B5E] dark:text-[#A8B6AB]">
-                      Semester & Enrollment
+                      Semester &amp; Enrollment
                     </dt>
                     <dd className="mt-0.5 font-mono text-xs text-[#29382D] dark:text-[#F1EFE6]">
                       Semester {student.semester} · Added {student.getFormattedDate()}
                     </dd>
                   </div>
+                  <div>
+                    <dt className="text-xs text-[#5A6B5E] dark:text-[#A8B6AB]">
+                      Date of Birth
+                    </dt>
+                    <dd className="mt-0.5 font-mono text-xs text-[#29382D] dark:text-[#F1EFE6]">
+                      {student.dateOfBirth ? student.getFormattedDob() : 'Not provided'}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-[#5A6B5E] dark:text-[#A8B6AB]">
+                      Gender &amp; Blood Group
+                    </dt>
+                    <dd className="mt-0.5 text-[#29382D] dark:text-[#F1EFE6]">
+                      {student.gender || student.bloodGroup
+                        ? [student.gender, student.bloodGroup].filter(Boolean).join(' · ')
+                        : 'Not provided'}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-[#5A6B5E] dark:text-[#A8B6AB]">
+                      Admission Quota
+                    </dt>
+                    <dd className="mt-0.5 text-[#29382D] dark:text-[#F1EFE6]">
+                      {student.admissionQuota || 'Not specified'}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-[#5A6B5E] dark:text-[#A8B6AB]">
+                      Academic Batch
+                    </dt>
+                    <dd className="mt-0.5 font-mono text-xs tabular-nums text-[#29382D] dark:text-[#F1EFE6]">
+                      {student.academicBatch || 'Not specified'}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-[#5A6B5E] dark:text-[#A8B6AB]">
+                      Parent / Guardian Name
+                    </dt>
+                    <dd className="mt-0.5 text-[#29382D] dark:text-[#F1EFE6]">
+                      {student.guardianName || 'Not provided'}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-[#5A6B5E] dark:text-[#A8B6AB]">
+                      Guardian Phone
+                    </dt>
+                    <dd className="mt-0.5 font-mono tabular-nums text-[#29382D] dark:text-[#F1EFE6]">
+                      {student.guardianPhone || 'Not provided'}
+                    </dd>
+                  </div>
                   <div className="sm:col-span-2">
                     <dt className="text-xs text-[#5A6B5E] dark:text-[#A8B6AB]">
-                      Institution & University Affiliation
+                      Residential Address
+                    </dt>
+                    <dd className="mt-0.5 text-[#29382D] dark:text-[#F1EFE6]">
+                      {student.address || 'Not provided'}
+                    </dd>
+                  </div>
+                  <div className="sm:col-span-2">
+                    <dt className="text-xs text-[#5A6B5E] dark:text-[#A8B6AB]">
+                      Institution &amp; University Affiliation
                     </dt>
                     <dd className="mt-0.5 text-xs text-[#29382D] dark:text-[#F1EFE6]">
                       AMC Engineering College, Bengaluru · Visvesvaraya Technological University (VTU), Belagavi

@@ -5,8 +5,9 @@ import path from 'path';
 import {defineConfig} from 'vite';
 
 export default defineConfig(({command}) => {
+  const isRenderBuild = process.env.RENDER === 'true';
   return {
-    base: command === 'build' ? '/Students-Record-Management/' : '/',
+    base: command === 'build' && !isRenderBuild ? '/Students-Record-Management/' : '/',
     plugins: [
       react(),
       tailwindcss(),

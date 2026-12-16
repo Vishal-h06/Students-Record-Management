@@ -22,6 +22,7 @@ import {
   SubjectMark,
   SubjectMarkInput,
 } from './SubjectMark';
+import { buildSeedDataset } from './seedStudents';
 
 export interface ValidationErrors {
   fullName?: string;
@@ -30,6 +31,8 @@ export interface ValidationErrors {
   phone?: string;
   department?: string;
   semester?: string;
+  dateOfBirth?: string;
+  guardianPhone?: string;
 }
 
 export interface MarkValidationErrors {
@@ -147,6 +150,7 @@ const LEGACY_STUDENTS_KEY = 'studenthub_records_v1';
 const LEGACY_ATTENDANCE_KEY = 'studenthub_attendance_v1';
 const LEGACY_MARKS_KEY = 'studenthub_marks_v1';
 const MIGRATION_FLAG_KEY = 'studenthub_idb_migrated_v1';
+const DEFAULT_SEED_FLAG_KEY = 'studenthub_sample_roster_v2';
 
 /**
  * StudentManager Class — Coordinates relational OOP collections backed by
@@ -194,7 +198,59 @@ export class StudentManager {
     ) {
       await this.reloadFromDatabase();
     }
+    await this.seedInitialStudentsIfEmpty();
     return migration;
+  }
+
+  /**
+   * Merges 10 realistic sample student records (plus attendance & marks) into
+   * IndexedDB without duplicating USNs or overwriting user-created records.
+   */
+  public async loadSampleStudents(): Promise<
+    OperationResult<ImportBackupSummary, never>
+  > {
+    const seed = buildSeedDataset();
+    return this.importBackupObject(
+      {
+        app: 'StudentHub',
+        schemaVersion: 1,
+        exportedAt: new Date().toISOString(),
+        data: {
+          students: seed.students,
+          attendance: seed.attendance,
+          grades: seed.grades,
+          departments: this.departments,
+          semesters: this.semesters,
+        },
+      },
+      'merge'
+    );
+  }
+
+  /**
+   * Seeds 10 initial AMC Engineering College student records into IndexedDB
+   * once per browser origin without overwriting or duplicating existing records.
+   */
+  private async seedInitialStudentsIfEmpty(): Promise<void> {
+    try {
+      if (
+        typeof window !== 'undefined' &&
+        window.localStorage?.getItem(DEFAULT_SEED_FLAG_KEY) === 'done'
+      ) {
+        return;
+      }
+    } catch {
+      // Proceed if localStorage is restricted
+    }
+
+    const result = await this.loadSampleStudents();
+    if (result.success) {
+      try {
+        window.localStorage?.setItem(DEFAULT_SEED_FLAG_KEY, 'done');
+      } catch {
+        // Ignore storage restrictions
+      }
+    }
   }
 
   /**
@@ -374,6 +430,23 @@ export class StudentManager {
     const sem = Number(input.semester);
     if (!Number.isInteger(sem) || sem < 1 || sem > 8) {
       errors.semester = 'Semester must be between 1 and 8.';
+    }
+
+    const dob = (input.dateOfBirth ?? '').trim();
+    if (dob) {
+      const parsedDob = new Date(`${dob}T00:00:00`);
+      const today = new Date();
+      if (Number.isNaN(parsedDob.getTime()) || parsedDob > today) {
+        errors.dateOfBirth = 'Date of birth cannot be in the future.';
+      }
+    }
+
+    const guardianPhone = (input.guardianPhone ?? '').trim();
+    if (guardianPhone) {
+      const guardianDigits = guardianPhone.replace(/[\s\-()+]/g, '');
+      if (!/^\d{10,15}$/.test(guardianDigits)) {
+        errors.guardianPhone = 'Enter a valid 10 to 15 digit guardian phone number.';
+      }
     }
 
     return errors;
@@ -1214,6 +1287,14 @@ export class StudentManager {
       'Department Code',
       'Department Name',
       'Semester',
+      'Date of Birth',
+      'Gender',
+      'Blood Group',
+      'Admission Quota',
+      'Academic Batch',
+      'Parent / Guardian Name',
+      'Guardian Phone',
+      'Residential Address',
       'Date Added',
       'Attendance %',
       'Marks %',

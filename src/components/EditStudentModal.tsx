@@ -22,6 +22,14 @@ export function EditStudentModal({
     phone: '',
     department: 'CSE',
     semester: 1,
+    dateOfBirth: '',
+    gender: '',
+    bloodGroup: '',
+    admissionQuota: '',
+    academicBatch: '',
+    guardianName: '',
+    guardianPhone: '',
+    address: '',
   });
   const [errors, setErrors] = useState<ValidationErrors>({});
   const [isSaving, setIsSaving] = useState(false);
@@ -35,6 +43,14 @@ export function EditStudentModal({
         phone: student.phone,
         department: student.department,
         semester: student.semester,
+        dateOfBirth: student.dateOfBirth,
+        gender: student.gender,
+        bloodGroup: student.bloodGroup,
+        admissionQuota: student.admissionQuota,
+        academicBatch: student.academicBatch,
+        guardianName: student.guardianName,
+        guardianPhone: student.guardianPhone,
+        address: student.address,
       });
       setErrors({});
     }
@@ -58,8 +74,9 @@ export function EditStudentModal({
     value: StudentInput[K]
   ) => {
     setValues((prev) => ({ ...prev, [field]: value }));
-    if (errors[field]) {
-      setErrors((prev) => ({ ...prev, [field]: undefined }));
+    const errorKey = field as keyof ValidationErrors;
+    if (errors[errorKey]) {
+      setErrors((prev) => ({ ...prev, [errorKey]: undefined }));
     }
   };
 

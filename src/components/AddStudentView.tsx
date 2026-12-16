@@ -16,6 +16,14 @@ const INITIAL_FORM: StudentInput = {
   phone: '',
   department: 'CSE',
   semester: 1,
+  dateOfBirth: '',
+  gender: '',
+  bloodGroup: '',
+  admissionQuota: '',
+  academicBatch: '',
+  guardianName: '',
+  guardianPhone: '',
+  address: '',
 };
 
 export function AddStudentView({
@@ -31,8 +39,9 @@ export function AddStudentView({
     value: StudentInput[K]
   ) => {
     setValues((prev) => ({ ...prev, [field]: value }));
-    if (errors[field]) {
-      setErrors((prev) => ({ ...prev, [field]: undefined }));
+    const errorKey = field as keyof ValidationErrors;
+    if (errors[errorKey]) {
+      setErrors((prev) => ({ ...prev, [errorKey]: undefined }));
     }
   };
 

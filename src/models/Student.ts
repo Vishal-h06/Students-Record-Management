@@ -11,6 +11,26 @@ export type DepartmentCode = (typeof ENGINEERING_DEPARTMENTS)[number]['code'];
 
 export const SEMESTERS = [1, 2, 3, 4, 5, 6, 7, 8] as const;
 
+export const BLOOD_GROUPS = [
+  'A+',
+  'A-',
+  'B+',
+  'B-',
+  'AB+',
+  'AB-',
+  'O+',
+  'O-',
+] as const;
+
+export const GENDERS = ['Male', 'Female', 'Other'] as const;
+
+export const ADMISSION_QUOTAS = [
+  'KCET',
+  'COMEDK',
+  'Management',
+  'Lateral Entry',
+] as const;
+
 export interface StudentInput {
   fullName: string;
   usn: string;
@@ -18,6 +38,14 @@ export interface StudentInput {
   phone: string;
   department: DepartmentCode;
   semester: number;
+  dateOfBirth?: string;
+  gender?: string;
+  bloodGroup?: string;
+  admissionQuota?: string;
+  academicBatch?: string;
+  guardianName?: string;
+  guardianPhone?: string;
+  address?: string;
 }
 
 export interface SerializedStudent extends StudentInput {
@@ -29,7 +57,7 @@ export interface SerializedStudent extends StudentInput {
 /**
  * Student Class — Core OOP model representing a single college student record.
  * Encapsulates student properties, formatting methods, search matching,
- * update mutations, and serialization for LocalStorage and CSV export.
+ * update mutations, and serialization for IndexedDB and CSV export.
  */
 export class Student {
   public readonly id: string;
@@ -39,6 +67,14 @@ export class Student {
   public phone: string;
   public department: DepartmentCode;
   public semester: number;
+  public dateOfBirth: string;
+  public gender: string;
+  public bloodGroup: string;
+  public admissionQuota: string;
+  public academicBatch: string;
+  public guardianName: string;
+  public guardianPhone: string;
+  public address: string;
   public readonly createdAt: string;
   public updatedAt: string;
 
@@ -50,6 +86,14 @@ export class Student {
     phone: string;
     department: DepartmentCode;
     semester: number;
+    dateOfBirth?: string;
+    gender?: string;
+    bloodGroup?: string;
+    admissionQuota?: string;
+    academicBatch?: string;
+    guardianName?: string;
+    guardianPhone?: string;
+    address?: string;
     createdAt?: string;
     updatedAt?: string;
   }) {
@@ -61,6 +105,14 @@ export class Student {
     this.phone = params.phone.trim();
     this.department = params.department;
     this.semester = Number(params.semester);
+    this.dateOfBirth = (params.dateOfBirth ?? '').trim();
+    this.gender = (params.gender ?? '').trim();
+    this.bloodGroup = (params.bloodGroup ?? '').trim();
+    this.admissionQuota = (params.admissionQuota ?? '').trim();
+    this.academicBatch = (params.academicBatch ?? '').trim();
+    this.guardianName = (params.guardianName ?? '').trim();
+    this.guardianPhone = (params.guardianPhone ?? '').trim();
+    this.address = (params.address ?? '').trim();
     this.createdAt = params.createdAt ?? now;
     this.updatedAt = params.updatedAt ?? now;
   }
@@ -73,7 +125,7 @@ export class Student {
   }
 
   /**
-   * Re-hydrates a genuine Student class instance from a plain LocalStorage object.
+   * Re-hydrates a genuine Student class instance from a plain IndexedDB/JSON object.
    */
   public static fromPlainObject(raw: Partial<SerializedStudent>): Student | null {
     if (
@@ -105,6 +157,15 @@ export class Student {
       phone: raw.phone,
       department: raw.department as DepartmentCode,
       semester: sem,
+      dateOfBirth: typeof raw.dateOfBirth === 'string' ? raw.dateOfBirth : '',
+      gender: typeof raw.gender === 'string' ? raw.gender : '',
+      bloodGroup: typeof raw.bloodGroup === 'string' ? raw.bloodGroup : '',
+      admissionQuota:
+        typeof raw.admissionQuota === 'string' ? raw.admissionQuota : '',
+      academicBatch: typeof raw.academicBatch === 'string' ? raw.academicBatch : '',
+      guardianName: typeof raw.guardianName === 'string' ? raw.guardianName : '',
+      guardianPhone: typeof raw.guardianPhone === 'string' ? raw.guardianPhone : '',
+      address: typeof raw.address === 'string' ? raw.address : '',
       createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : undefined,
       updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : undefined,
     });
@@ -120,6 +181,14 @@ export class Student {
     this.phone = updates.phone.trim();
     this.department = updates.department;
     this.semester = Number(updates.semester);
+    this.dateOfBirth = (updates.dateOfBirth ?? '').trim();
+    this.gender = (updates.gender ?? '').trim();
+    this.bloodGroup = (updates.bloodGroup ?? '').trim();
+    this.admissionQuota = (updates.admissionQuota ?? '').trim();
+    this.academicBatch = (updates.academicBatch ?? '').trim();
+    this.guardianName = (updates.guardianName ?? '').trim();
+    this.guardianPhone = (updates.guardianPhone ?? '').trim();
+    this.address = (updates.address ?? '').trim();
     this.updatedAt = new Date().toISOString();
   }
 
@@ -143,6 +212,20 @@ export class Student {
    */
   public getFormattedSemester(): string {
     return `Sem ${this.semester}`;
+  }
+
+  /**
+   * Returns formatted Date of Birth for display, or em-dash if unset.
+   */
+  public getFormattedDob(): string {
+    if (!this.dateOfBirth) return '—';
+    const parsed = new Date(`${this.dateOfBirth}T00:00:00`);
+    if (Number.isNaN(parsed.getTime())) return this.dateOfBirth;
+    return parsed.toLocaleDateString('en-IN', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    });
   }
 
   /**
@@ -170,7 +253,7 @@ export class Student {
 
   /**
    * Evaluates whether this student object matches a search query
-   * across Full Name, USN / Roll Number, or Email Address.
+   * across Full Name, USN / Roll Number, Email, Guardian Name, or Batch.
    */
   public matchesQuery(query: string): boolean {
     const normalized = query.trim().toLowerCase();
@@ -178,12 +261,14 @@ export class Student {
     return (
       this.fullName.toLowerCase().includes(normalized) ||
       this.usn.toLowerCase().includes(normalized) ||
-      this.email.toLowerCase().includes(normalized)
+      this.email.toLowerCase().includes(normalized) ||
+      this.guardianName.toLowerCase().includes(normalized) ||
+      this.academicBatch.toLowerCase().includes(normalized)
     );
   }
 
   /**
-   * Converts this Student instance into a plain serializable object for LocalStorage.
+   * Converts this Student instance into a plain serializable object for IndexedDB/JSON.
    */
   public toPlainObject(): SerializedStudent {
     return {
@@ -194,6 +279,14 @@ export class Student {
       phone: this.phone,
       department: this.department,
       semester: this.semester,
+      dateOfBirth: this.dateOfBirth,
+      gender: this.gender,
+      bloodGroup: this.bloodGroup,
+      admissionQuota: this.admissionQuota,
+      academicBatch: this.academicBatch,
+      guardianName: this.guardianName,
+      guardianPhone: this.guardianPhone,
+      address: this.address,
       createdAt: this.createdAt,
       updatedAt: this.updatedAt,
     };
@@ -219,6 +312,14 @@ export class Student {
       escapeField(this.department),
       escapeField(this.getDepartmentFullName()),
       escapeField(`Semester ${this.semester}`),
+      escapeField(this.getFormattedDob()),
+      escapeField(this.gender || 'N/A'),
+      escapeField(this.bloodGroup || 'N/A'),
+      escapeField(this.admissionQuota || 'N/A'),
+      escapeField(this.academicBatch || 'N/A'),
+      escapeField(this.guardianName || 'N/A'),
+      escapeField(this.guardianPhone || 'N/A'),
+      escapeField(this.address || 'N/A'),
       escapeField(this.getFormattedDate()),
     ].join(',');
   }

@@ -37,6 +37,7 @@ interface StudentRecordsViewProps {
   onExportCsv: () => void;
   onNavigateAdd: () => void;
   onOpenBackup: () => void;
+  onLoadSampleStudents: () => void;
 }
 
 const SORT_OPTIONS: Array<{ value: SortOption; label: string }> = [
@@ -67,6 +68,7 @@ export function StudentRecordsView({
   onExportCsv,
   onNavigateAdd,
   onOpenBackup,
+  onLoadSampleStudents,
 }: StudentRecordsViewProps) {
   const hasActiveFilters =
     searchQuery.trim().length > 0 ||
@@ -79,6 +81,7 @@ export function StudentRecordsView({
         variant="no-records"
         onAddStudent={onNavigateAdd}
         onImportBackup={onOpenBackup}
+        onLoadSampleStudents={onLoadSampleStudents}
       />
     );
   }
@@ -204,15 +207,24 @@ export function StudentRecordsView({
               </>
             )}
           </p>
-          {hasActiveFilters && (
+          <div className="flex flex-wrap items-center gap-4">
             <button
               type="button"
-              onClick={onClearFilters}
+              onClick={onLoadSampleStudents}
               className="font-medium text-[#49664B] dark:text-[#94B293] hover:text-[#29382D] dark:hover:text-[#F1EFE6] underline underline-offset-2 transition-colors whitespace-nowrap"
             >
-              Reset search, filter & sort
+              Add Sample Students
             </button>
-          )}
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={onClearFilters}
+                className="font-medium text-[#49664B] dark:text-[#94B293] hover:text-[#29382D] dark:hover:text-[#F1EFE6] underline underline-offset-2 transition-colors whitespace-nowrap"
+              >
+                Reset search, filter &amp; sort
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
@@ -295,9 +307,19 @@ export function StudentRecordsView({
                           <span className="font-mono text-xs tabular-nums">
                             {student.getFormattedSemester()}
                           </span>
+                          {student.admissionQuota && (
+                            <>
+                              <span className="mx-1.5 text-[#789477]" aria-hidden="true">·</span>
+                              <span className="text-xs font-normal text-[#5A6B5E] dark:text-[#A8B6AB]">
+                                {student.admissionQuota}
+                              </span>
+                            </>
+                          )}
                         </p>
-                        <p className="text-xs text-[#5A6B5E] dark:text-[#A8B6AB] truncate max-w-[180px]">
-                          {student.getDepartmentFullName()}
+                        <p className="text-xs text-[#5A6B5E] dark:text-[#A8B6AB] truncate max-w-[200px]">
+                          {student.academicBatch
+                            ? `${student.getDepartmentFullName()} (${student.academicBatch})`
+                            : student.getDepartmentFullName()}
                         </p>
                       </td>
 
