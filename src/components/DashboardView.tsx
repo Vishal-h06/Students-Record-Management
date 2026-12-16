@@ -358,6 +358,16 @@ export function DashboardView({
           </section>
         </>
       )}
+
+      {/* Quiet Institutional Reference */}
+      <footer className="pt-2 border-t border-[#49664B]/10 dark:border-[#8FA98E]/12 flex flex-wrap items-center justify-between gap-2 text-xs text-[#5A6B5E] dark:text-[#A8B6AB]">
+        <span>
+          AMC Engineering College · 18th KM Bannerghatta Rd, Kalkere, Bengaluru 560083
+        </span>
+        <span>
+          VTU Belagavi Affiliated · NAAC A+ Accredited · Est. 1999
+        </span>
+      </footer>
     </div>
   );
 }

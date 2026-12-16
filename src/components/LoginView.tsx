@@ -172,6 +172,9 @@ export function LoginView({
           <p className="mt-2.5 text-sm sm:text-base lg:text-lg text-[#E3EADF] font-medium leading-relaxed drop-shadow-sm">
             Empowering Education Through Technology
           </p>
+          <p className="mt-3 text-xs sm:text-sm text-[#D6E2D1] font-normal leading-relaxed drop-shadow-sm">
+            18th KM Bannerghatta Road, Bengaluru · Est. 1999 · Affiliated to VTU, Belagavi · NAAC A+ Accredited
+          </p>
         </div>
       </section>
 
@@ -418,8 +421,8 @@ export function LoginView({
         </div>
 
         {/* Quiet Institutional Footer */}
-        <footer className="text-center text-xs text-[#5A6B5E] dark:text-[#A8B6AB] pt-4 border-t border-[#49664B]/10 dark:border-[#8FA98E]/12">
-          AMC Engineering College · StudentHub Portal
+        <footer className="text-center text-xs text-[#5A6B5E] dark:text-[#A8B6AB] pt-4 border-t border-[#49664B]/10 dark:border-[#8FA98E]/12 leading-relaxed">
+          AMC Engineering College, Kalkere, Bengaluru 560083 · www.amcec.edu.in
         </footer>
       </section>
 
@@ -464,7 +467,8 @@ export function LoginView({
                   <p className="leading-relaxed">
                     Recovery instructions have been recorded for{' '}
                     <span className="font-semibold">{resetIdentifier}</span>. Please contact
-                    the AMC Engineering College IT Helpdesk if you need immediate access.
+                    the AMC Engineering College IT Helpdesk (ithelpdesk@amcec.edu.in) if you need
+                    immediate portal access.
                   </p>
                 </div>
                 <div className="flex justify-end">

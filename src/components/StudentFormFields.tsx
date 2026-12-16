@@ -76,7 +76,7 @@ export function StudentFormFields({
           type="text"
           value={values.usn}
           onChange={(e) => onChange('usn', e.target.value.toUpperCase())}
-          placeholder="e.g., 1BM23CS014"
+          placeholder="e.g., 1AM23CS014"
           aria-invalid={Boolean(errors.usn)}
           className={`${inputBase} font-mono uppercase tracking-wide ${
             errors.usn ? errorBorder : normalBorder
@@ -98,7 +98,7 @@ export function StudentFormFields({
           type="email"
           value={values.email}
           onChange={(e) => onChange('email', e.target.value)}
-          placeholder="e.g., aarav.kulkarni@college.edu.in"
+          placeholder="e.g., aarav.kulkarni@amcec.edu.in"
           autoComplete="email"
           aria-invalid={Boolean(errors.email)}
           className={`${inputBase} ${errors.email ? errorBorder : normalBorder}`}

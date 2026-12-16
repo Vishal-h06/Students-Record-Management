@@ -83,8 +83,8 @@ export function Sidebar({
             <span className="block font-display text-[17px] font-bold tracking-tight text-[#29382D] dark:text-[#F1EFE6] leading-tight whitespace-nowrap">
               StudentHub
             </span>
-            <span className="block text-[11px] text-[#5A6B5E] dark:text-[#A8B6AB] leading-tight whitespace-nowrap">
-              Academic Registry
+            <span className="block text-[11px] text-[#5A6B5E] dark:text-[#A8B6AB] leading-tight truncate">
+              AMC Engineering College
             </span>
           </div>
         </button>
@@ -234,10 +234,10 @@ export function Sidebar({
 
         <div className="px-2 text-xs text-[#5A6B5E] dark:text-[#A8B6AB]">
           <p className="font-medium text-[#29382D] dark:text-[#F1EFE6]">
-            StudentHub Registry
+            AMC Engineering College · NAAC A+
           </p>
           <p className="mt-0.5 leading-relaxed">
-            Persisted in browser IndexedDB with JSON backup support.
+            Bannerghatta Rd, Bengaluru · VTU Affiliated · IndexedDB Storage
           </p>
         </div>
       </div>

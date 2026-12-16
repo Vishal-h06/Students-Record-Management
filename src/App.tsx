@@ -45,7 +45,8 @@ const REMEMBERED_USER_KEY = 'studenthub_remembered_user_v1';
 const VIEW_META: Record<NavView, { title: string; subtitle: string }> = {
   dashboard: {
     title: 'Dashboard',
-    subtitle: 'Overview of student records, attendance, grades, and branch analytics',
+    subtitle:
+      'AMC Engineering College overview of student records, attendance, grades, and branch analytics',
   },
   records: {
     title: 'Student Records',
@@ -53,11 +54,11 @@ const VIEW_META: Record<NavView, { title: string; subtitle: string }> = {
   },
   attendance: {
     title: 'Attendance',
-    subtitle: 'Record daily present/absent status and monitor 75% attendance thresholds',
+    subtitle: 'Record daily present/absent status and monitor the 75% VTU attendance threshold',
   },
   add: {
     title: 'Add Student',
-    subtitle: 'Register a new student record with unique USN verification',
+    subtitle: 'Register a new student record with unique 1AM USN verification',
   },
 };
 

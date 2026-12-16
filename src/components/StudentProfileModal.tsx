@@ -378,6 +378,14 @@ export function StudentProfileModal({
                       Semester {student.semester} · Added {student.getFormattedDate()}
                     </dd>
                   </div>
+                  <div className="sm:col-span-2">
+                    <dt className="text-xs text-[#5A6B5E] dark:text-[#A8B6AB]">
+                      Institution & University Affiliation
+                    </dt>
+                    <dd className="mt-0.5 text-xs text-[#29382D] dark:text-[#F1EFE6]">
+                      AMC Engineering College, Bengaluru · Visvesvaraya Technological University (VTU), Belagavi
+                    </dd>
+                  </div>
                 </dl>
               </div>
             </>
@@ -472,7 +480,7 @@ export function StudentProfileModal({
                           setMarkErrors((prev) => ({ ...prev, subjectName: undefined }));
                         }
                       }}
-                      placeholder="e.g., Operating Systems"
+                      placeholder="e.g., Operating Systems (BCS403)"
                       className={`${inputBase} ${
                         markErrors.subjectName ? errorBorder : normalBorder
                       }`}
