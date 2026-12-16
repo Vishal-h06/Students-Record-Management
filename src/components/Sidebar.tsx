@@ -1,13 +1,14 @@
 import {
   CalendarCheck,
   Database,
-  GraduationCap,
   LayoutDashboard,
   LogOut,
   Moon,
   Sun,
   UserPlus,
   Users,
+  Volume2,
+  VolumeX,
   X,
 } from 'lucide-react';
 import type { ComponentType } from 'react';
@@ -22,6 +23,8 @@ interface SidebarProps {
   lowAttendanceCount: number;
   isDarkMode: boolean;
   onToggleDarkMode: () => void;
+  soundEnabled: boolean;
+  onToggleSound: () => void;
   onOpenBackup: () => void;
   session?: AuthSession | null;
   onLogout?: () => void;
@@ -40,6 +43,8 @@ const NAV_ITEMS: Array<{
   { id: 'add', label: 'Add Student', icon: UserPlus },
 ];
 
+const AMC_EMBLEM_SRC = `${import.meta.env.BASE_URL}assets/aistudio/AMC_Education_Emblem_26fff25e.png`;
+
 export function Sidebar({
   activeView,
   onNavigate,
@@ -47,6 +52,8 @@ export function Sidebar({
   lowAttendanceCount,
   isDarkMode,
   onToggleDarkMode,
+  soundEnabled,
+  onToggleSound,
   onOpenBackup,
   session,
   onLogout,
@@ -67,9 +74,11 @@ export function Sidebar({
           onClick={() => handleSelect('dashboard')}
           className="flex items-center gap-3 text-left group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#789477] rounded-lg"
         >
-          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#49664B] dark:bg-[#5E8260] text-[#FFFEF9] shrink-0 transition-colors duration-150 group-hover:bg-[#789477]">
-            <GraduationCap className="h-5 w-5" aria-hidden="true" />
-          </span>
+          <img
+            src={AMC_EMBLEM_SRC}
+            alt="AMC Education Logo"
+            className="h-10 w-10 object-contain rounded-lg shrink-0 shadow-[0_1px_3px_rgba(41,56,45,0.14)]"
+          />
           <div className="min-w-0">
             <span className="block font-display text-[17px] font-bold tracking-tight text-[#29382D] dark:text-[#F1EFE6] leading-tight whitespace-nowrap">
               StudentHub
@@ -173,6 +182,31 @@ export function Sidebar({
             <span>{isDarkMode ? 'Light Cream Mode' : 'Dark Sage Mode'}</span>
           </span>
           <span className="text-[11px] text-[#5A6B5E] dark:text-[#A8B6AB]">Switch</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={onToggleSound}
+          aria-pressed={soundEnabled}
+          className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-xs font-medium text-[#29382D] dark:text-[#F1EFE6] bg-[#F7F5EC] dark:bg-[#131915] border border-[#49664B]/15 dark:border-[#8FA98E]/18 hover:bg-[#E3EADF]/60 dark:hover:bg-[#243028] transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#789477]"
+        >
+          <span className="flex items-center gap-2">
+            {soundEnabled ? (
+              <Volume2
+                className="h-3.5 w-3.5 text-[#49664B] dark:text-[#94B293]"
+                aria-hidden="true"
+              />
+            ) : (
+              <VolumeX
+                className="h-3.5 w-3.5 text-[#5A6B5E] dark:text-[#A8B6AB]"
+                aria-hidden="true"
+              />
+            )}
+            <span>Sound Effects</span>
+          </span>
+          <span className="text-[11px] font-mono text-[#5A6B5E] dark:text-[#A8B6AB]">
+            {soundEnabled ? 'On' : 'Muted'}
+          </span>
         </button>
 
         {session && onLogout && (

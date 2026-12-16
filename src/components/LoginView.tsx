@@ -8,9 +8,12 @@ import {
   Moon,
   Sun,
   User,
+  Volume2,
+  VolumeX,
   X,
 } from 'lucide-react';
 import { FormEvent, useEffect, useState } from 'react';
+import { soundEngine } from '../utils/soundEngine';
 
 export type UserRole = 'Admin' | 'Faculty' | 'Student';
 
@@ -24,6 +27,8 @@ interface LoginViewProps {
   onLogin: (session: AuthSession) => void;
   isDarkMode: boolean;
   onToggleDarkMode: () => void;
+  soundEnabled: boolean;
+  onToggleSound: () => void;
   initialRemembered?: { role: UserRole; identifier: string } | null;
 }
 
@@ -42,6 +47,8 @@ export function LoginView({
   onLogin,
   isDarkMode,
   onToggleDarkMode,
+  soundEnabled,
+  onToggleSound,
   initialRemembered,
 }: LoginViewProps) {
   const [role, setRole] = useState<UserRole>(initialRemembered?.role ?? 'Admin');
@@ -90,6 +97,7 @@ export function LoginView({
 
     if (Object.keys(nextErrors).length > 0) {
       setErrors(nextErrors);
+      soundEngine.playError();
       return;
     }
 
@@ -112,10 +120,12 @@ export function LoginView({
     e.preventDefault();
     if (!resetIdentifier.trim()) {
       setResetError('Enter your registered Username, USN, or AMC email address.');
+      soundEngine.playError();
       return;
     }
     setResetError('');
     setResetSent(true);
+    soundEngine.playSuccess();
   };
 
   const inputBase =
@@ -170,8 +180,22 @@ export function LoginView({
         aria-label="Account Sign In"
         className="relative w-full lg:w-[35%] flex-1 flex flex-col justify-between bg-[#FFFEF9] dark:bg-[#1B231E] lg:border-l border-[#49664B]/15 dark:border-[#8FA98E]/16 px-6 py-8 sm:px-10 lg:px-10"
       >
-        {/* Top-Right Theme Switch */}
-        <div className="flex justify-end">
+        {/* Top-Right Sound & Theme Switches */}
+        <div className="flex justify-end gap-2">
+          <button
+            type="button"
+            onClick={onToggleSound}
+            aria-label={soundEnabled ? 'Mute sound effects' : 'Enable sound effects'}
+            title={soundEnabled ? 'Mute Sound Effects' : 'Enable Sound Effects'}
+            className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#49664B]/20 dark:border-[#8FA98E]/22 bg-[#F7F5EC] dark:bg-[#131915] text-[#49664B] dark:text-[#A8C4A7] hover:bg-[#E3EADF] dark:hover:bg-[#243028] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#789477]"
+          >
+            {soundEnabled ? (
+              <Volume2 className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <VolumeX className="h-4 w-4" aria-hidden="true" />
+            )}
+          </button>
+
           <button
             type="button"
             onClick={onToggleDarkMode}
@@ -228,6 +252,7 @@ export function LoginView({
                       aria-checked={isSelected}
                       onClick={() => {
                         setRole(item);
+                        soundEngine.playClick();
                         if (errors.identifier) {
                           setErrors((prev) => ({ ...prev, identifier: undefined }));
                         }

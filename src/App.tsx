@@ -3,7 +3,17 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { AlertCircle, Loader2, Menu, Moon, RefreshCw, Sun, UserPlus } from 'lucide-react';
+import {
+  AlertCircle,
+  Loader2,
+  Menu,
+  Moon,
+  RefreshCw,
+  Sun,
+  UserPlus,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AddStudentView } from './components/AddStudentView';
 import { AttendanceView } from './components/AttendanceView';
@@ -26,6 +36,7 @@ import {
   StudentManager,
 } from './models/StudentManager';
 import { SubjectMark, SubjectMarkInput } from './models/SubjectMark';
+import { soundEngine } from './utils/soundEngine';
 
 const THEME_STORAGE_KEY = 'studenthub_theme_v1';
 const AUTH_SESSION_KEY = 'studenthub_auth_session_v1';
@@ -120,8 +131,11 @@ export default function App() {
   const [activeView, setActiveView] = useState<NavView>('dashboard');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  // Dark Mode preference persisted in LocalStorage
+  // Dark Mode and Sound preference persisted in LocalStorage
   const [isDarkMode, setIsDarkMode] = useState<boolean>(() => readInitialDarkMode());
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(() =>
+    soundEngine.isEnabled()
+  );
   const [authSession, setAuthSession] = useState<AuthSession | null>(() =>
     readInitialSession()
   );
@@ -192,12 +206,23 @@ export default function App() {
   }, [initializeDatabase]);
 
   const toggleDarkMode = useCallback(() => {
+    soundEngine.playClick();
     setIsDarkMode((prev) => !prev);
+  }, []);
+
+  const toggleSound = useCallback(() => {
+    setSoundEnabled((prev) => soundEngine.setEnabled(!prev));
+  }, []);
+
+  const handleNavigateView = useCallback((view: NavView) => {
+    soundEngine.playClick();
+    setActiveView(view);
   }, []);
 
   const handleLogin = useCallback(
     (session: AuthSession) => {
       setAuthSession(session);
+      soundEngine.playSuccess();
       try {
         if (session.rememberMe) {
           window.localStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(session));
@@ -220,6 +245,7 @@ export default function App() {
   );
 
   const handleLogout = useCallback(() => {
+    soundEngine.playDelete();
     setAuthSession(null);
     setMobileMenuOpen(false);
     try {
@@ -263,9 +289,13 @@ export default function App() {
       const result = await manager.addStudent(input);
       if (result.success && result.data) {
         bumpRevision();
+        soundEngine.playSuccess();
         showToast(`Saved ${result.data.fullName} (${result.data.usn}) to IndexedDB.`);
-      } else if (result.error && !result.fieldErrors) {
-        showToast(result.error, 'error');
+      } else {
+        soundEngine.playError();
+        if (result.error && !result.fieldErrors) {
+          showToast(result.error, 'error');
+        }
       }
       return result;
     },
@@ -277,9 +307,13 @@ export default function App() {
       const result = await manager.updateStudent(id, input);
       if (result.success && result.data) {
         bumpRevision();
+        soundEngine.playSuccess();
         showToast(`Updated ${result.data.fullName} (${result.data.usn}) in IndexedDB.`);
-      } else if (result.error && !result.fieldErrors) {
-        showToast(result.error, 'error');
+      } else {
+        soundEngine.playError();
+        if (result.error && !result.fieldErrors) {
+          showToast(result.error, 'error');
+        }
       }
       return result;
     },
@@ -295,10 +329,12 @@ export default function App() {
       }
       if (result.success && result.data) {
         bumpRevision();
+        soundEngine.playDelete();
         showToast(
           `Deleted ${result.data.fullName} (${result.data.usn}) and linked records.`
         );
       } else {
+        soundEngine.playError();
         showToast(result.error ?? 'Could not delete student record.', 'error');
       }
     },
@@ -311,6 +347,7 @@ export default function App() {
       const result = await manager.markAttendance(studentId, date, status);
       if (result.success) {
         bumpRevision();
+        soundEngine.playAttendance(status);
         const student = manager.getStudentById(studentId);
         showToast(
           `Saved ${student?.fullName ?? 'student'} as ${
@@ -318,6 +355,7 @@ export default function App() {
           } for ${date}.`
         );
       } else {
+        soundEngine.playError();
         showToast(result.error ?? 'Could not record attendance.', 'error');
       }
     },
@@ -330,6 +368,7 @@ export default function App() {
         const count = await manager.markAllAttendanceForDate(studentIds, date, status);
         if (count > 0) {
           bumpRevision();
+          soundEngine.playAttendance(status);
           showToast(
             `Saved ${count} ${count === 1 ? 'student' : 'students'} as ${
               status === 'present' ? 'Present' : 'Absent'
@@ -337,6 +376,7 @@ export default function App() {
           );
         }
       } catch (err) {
+        soundEngine.playError();
         showToast(
           err instanceof Error ? err.message : 'Failed to save attendance batch.',
           'error'
@@ -352,9 +392,11 @@ export default function App() {
         const removed = await manager.deleteAttendanceRecord(recordId);
         if (removed) {
           bumpRevision();
+          soundEngine.playDelete();
           showToast('Removed attendance entry from IndexedDB.');
         }
       } catch (err) {
+        soundEngine.playError();
         showToast(
           err instanceof Error ? err.message : 'Failed to delete attendance entry.',
           'error'
@@ -373,11 +415,15 @@ export default function App() {
       const result = await manager.addMark(studentId, input);
       if (result.success && result.data) {
         bumpRevision();
+        soundEngine.playSuccess();
         showToast(
           `Saved ${result.data.subjectName} (${result.data.obtainedMarks}/${result.data.maxMarks}).`
         );
-      } else if (result.error && !result.fieldErrors) {
-        showToast(result.error, 'error');
+      } else {
+        soundEngine.playError();
+        if (result.error && !result.fieldErrors) {
+          showToast(result.error, 'error');
+        }
       }
       return result;
     },
@@ -392,9 +438,13 @@ export default function App() {
       const result = await manager.updateMark(markId, input);
       if (result.success && result.data) {
         bumpRevision();
+        soundEngine.playSuccess();
         showToast(`Updated marks for ${result.data.subjectName}.`);
-      } else if (result.error && !result.fieldErrors) {
-        showToast(result.error, 'error');
+      } else {
+        soundEngine.playError();
+        if (result.error && !result.fieldErrors) {
+          showToast(result.error, 'error');
+        }
       }
       return result;
     },
@@ -406,8 +456,10 @@ export default function App() {
       const result = await manager.deleteMark(markId);
       if (result.success && result.data) {
         bumpRevision();
+        soundEngine.playDelete();
         showToast(`Deleted marks for ${result.data.subjectName}.`);
       } else if (result.error) {
+        soundEngine.playError();
         showToast(result.error, 'error');
       }
     },
@@ -429,6 +481,7 @@ export default function App() {
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
 
+    soundEngine.playSuccess();
     showToast(
       `Exported JSON backup (${storageCounts.students} students, ${storageCounts.attendance} attendance, ${storageCounts.grades} marks).`
     );
@@ -442,6 +495,7 @@ export default function App() {
       const result = await manager.importBackupJson(rawJson, mode);
       if (result.success && result.data) {
         bumpRevision();
+        soundEngine.playSuccess();
         const { studentsImported, studentsSkipped, attendanceImported, gradesImported } =
           result.data;
         const skippedNote =
@@ -449,6 +503,8 @@ export default function App() {
         showToast(
           `Restored ${studentsImported} students, ${attendanceImported} attendance, and ${gradesImported} marks into IndexedDB${skippedNote}.`
         );
+      } else {
+        soundEngine.playError();
       }
       return result;
     },
@@ -457,6 +513,7 @@ export default function App() {
 
   // Navigation & Utility Handlers
   const handleNavigateRecords = useCallback((departmentFilter?: string) => {
+    soundEngine.playClick();
     if (departmentFilter) {
       setSelectedDepartment(departmentFilter);
     }
@@ -464,6 +521,7 @@ export default function App() {
   }, []);
 
   const handleClearFilters = useCallback(() => {
+    soundEngine.playClick();
     setSearchQuery('');
     setSelectedDepartment('ALL');
     setSortBy('recent');
@@ -471,6 +529,7 @@ export default function App() {
 
   const handleOpenProfile = useCallback(
     (student: Student, tab: ProfileTab = 'overview') => {
+      soundEngine.playClick();
       setProfileState({ studentId: student.id, tab });
     },
     []
@@ -478,6 +537,7 @@ export default function App() {
 
   const handleExportCsv = useCallback(() => {
     if (filteredStudents.length === 0) {
+      soundEngine.playError();
       showToast('There are no student records available to export.', 'error');
       return;
     }
@@ -495,6 +555,7 @@ export default function App() {
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
 
+    soundEngine.playSuccess();
     showToast(
       `Exported ${filteredStudents.length} student ${
         filteredStudents.length === 1 ? 'record' : 'records'
@@ -525,6 +586,8 @@ export default function App() {
         onLogin={handleLogin}
         isDarkMode={isDarkMode}
         onToggleDarkMode={toggleDarkMode}
+        soundEnabled={soundEnabled}
+        onToggleSound={toggleSound}
         initialRemembered={rememberedUser}
       />
     );
@@ -534,12 +597,17 @@ export default function App() {
     <div className="min-h-screen bg-[#F7F5EC] dark:bg-[#131915] text-[#29382D] dark:text-[#F1EFE6] flex transition-colors duration-150">
       <Sidebar
         activeView={activeView}
-        onNavigate={setActiveView}
+        onNavigate={handleNavigateView}
         totalStudents={allStudents.length}
         lowAttendanceCount={dashboardStats.overallAttendance.belowThresholdCount}
         isDarkMode={isDarkMode}
         onToggleDarkMode={toggleDarkMode}
-        onOpenBackup={() => setBackupModalOpen(true)}
+        soundEnabled={soundEnabled}
+        onToggleSound={toggleSound}
+        onOpenBackup={() => {
+          soundEngine.playClick();
+          setBackupModalOpen(true);
+        }}
         session={authSession}
         onLogout={handleLogout}
         mobileOpen={mobileMenuOpen}
@@ -553,7 +621,10 @@ export default function App() {
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
-              onClick={() => setMobileMenuOpen(true)}
+              onClick={() => {
+                soundEngine.playClick();
+                setMobileMenuOpen(true);
+              }}
               aria-label="Open navigation menu"
               className="lg:hidden flex h-10 w-10 items-center justify-center rounded-lg text-[#49664B] dark:text-[#A8C4A7] hover:bg-[#E3EADF]/70 dark:hover:bg-[#243028] transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#789477]"
             >
@@ -578,6 +649,20 @@ export default function App() {
           <div className="flex items-center gap-2.5 shrink-0">
             <button
               type="button"
+              onClick={toggleSound}
+              aria-label={soundEnabled ? 'Mute sound effects' : 'Enable sound effects'}
+              title={soundEnabled ? 'Mute Sound Effects' : 'Enable Sound Effects'}
+              className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#49664B]/20 dark:border-[#8FA98E]/22 bg-[#FFFEF9] dark:bg-[#131915] text-[#49664B] dark:text-[#A8C4A7] hover:bg-[#E3EADF]/70 dark:hover:bg-[#243028] transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#789477]"
+            >
+              {soundEnabled ? (
+                <Volume2 className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <VolumeX className="h-4 w-4" aria-hidden="true" />
+              )}
+            </button>
+
+            <button
+              type="button"
               onClick={toggleDarkMode}
               aria-label={isDarkMode ? 'Switch to light mode' : 'Switch to dark mode'}
               title={isDarkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
@@ -593,7 +678,7 @@ export default function App() {
             {activeView !== 'add' && (
               <button
                 type="button"
-                onClick={() => setActiveView('add')}
+                onClick={() => handleNavigateView('add')}
                 className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium bg-[#49664B] dark:bg-[#5E8260] text-[#FFFEF9] hover:bg-[#3B543D] dark:hover:bg-[#4F7051] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#789477] focus-visible:ring-offset-2 focus-visible:ring-offset-[#FFFEF9] dark:focus-visible:ring-offset-[#1B231E]"
               >
                 <UserPlus className="h-4 w-4" aria-hidden="true" />
