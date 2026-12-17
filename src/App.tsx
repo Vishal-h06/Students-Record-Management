@@ -512,26 +512,6 @@ export default function App() {
     [manager, bumpRevision, showToast]
   );
 
-  const handleLoadSampleStudents = useCallback(async () => {
-    const result = await manager.loadSampleStudents();
-    if (result.success && result.data) {
-      bumpRevision();
-      soundEngine.playSuccess();
-      if (result.data.studentsImported > 0) {
-        showToast(
-          `Added ${result.data.studentsImported} sample student ${
-            result.data.studentsImported === 1 ? 'record' : 'records'
-          } to Student Records.`
-        );
-      } else {
-        showToast('All 10 sample student records are already in Student Records.');
-      }
-    } else {
-      soundEngine.playError();
-      showToast(result.error ?? 'Could not load sample student records.', 'error');
-    }
-  }, [manager, bumpRevision, showToast]);
-
   // Navigation & Utility Handlers
   const handleNavigateRecords = useCallback((departmentFilter?: string) => {
     soundEngine.playClick();
@@ -780,7 +760,6 @@ export default function App() {
                   onViewProfile={handleOpenProfile}
                   onEditStudent={setEditingStudent}
                   onImportBackup={() => setBackupModalOpen(true)}
-                  onLoadSampleStudents={handleLoadSampleStudents}
                 />
               )}
 
@@ -803,7 +782,6 @@ export default function App() {
                   onExportCsv={handleExportCsv}
                   onNavigateAdd={() => setActiveView('add')}
                   onOpenBackup={() => setBackupModalOpen(true)}
-                  onLoadSampleStudents={handleLoadSampleStudents}
                 />
               )}
 
@@ -818,7 +796,6 @@ export default function App() {
                   onViewProfile={handleOpenProfile}
                   onNavigateAdd={() => setActiveView('add')}
                   onImportBackup={() => setBackupModalOpen(true)}
-                  onLoadSampleStudents={handleLoadSampleStudents}
                 />
               )}
 

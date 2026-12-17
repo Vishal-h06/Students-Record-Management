@@ -37,7 +37,6 @@ interface StudentRecordsViewProps {
   onExportCsv: () => void;
   onNavigateAdd: () => void;
   onOpenBackup: () => void;
-  onLoadSampleStudents: () => void;
 }
 
 const SORT_OPTIONS: Array<{ value: SortOption; label: string }> = [
@@ -68,7 +67,6 @@ export function StudentRecordsView({
   onExportCsv,
   onNavigateAdd,
   onOpenBackup,
-  onLoadSampleStudents,
 }: StudentRecordsViewProps) {
   const hasActiveFilters =
     searchQuery.trim().length > 0 ||
@@ -81,7 +79,6 @@ export function StudentRecordsView({
         variant="no-records"
         onAddStudent={onNavigateAdd}
         onImportBackup={onOpenBackup}
-        onLoadSampleStudents={onLoadSampleStudents}
       />
     );
   }
@@ -207,24 +204,15 @@ export function StudentRecordsView({
               </>
             )}
           </p>
-          <div className="flex flex-wrap items-center gap-4">
+          {hasActiveFilters && (
             <button
               type="button"
-              onClick={onLoadSampleStudents}
+              onClick={onClearFilters}
               className="font-medium text-[#49664B] dark:text-[#94B293] hover:text-[#29382D] dark:hover:text-[#F1EFE6] underline underline-offset-2 transition-colors whitespace-nowrap"
             >
-              Add Sample Students
+              Reset search, filter &amp; sort
             </button>
-            {hasActiveFilters && (
-              <button
-                type="button"
-                onClick={onClearFilters}
-                className="font-medium text-[#49664B] dark:text-[#94B293] hover:text-[#29382D] dark:hover:text-[#F1EFE6] underline underline-offset-2 transition-colors whitespace-nowrap"
-              >
-                Reset search, filter &amp; sort
-              </button>
-            )}
-          </div>
+          )}
         </div>
       </div>
 

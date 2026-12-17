@@ -150,7 +150,7 @@ const LEGACY_STUDENTS_KEY = 'studenthub_records_v1';
 const LEGACY_ATTENDANCE_KEY = 'studenthub_attendance_v1';
 const LEGACY_MARKS_KEY = 'studenthub_marks_v1';
 const MIGRATION_FLAG_KEY = 'studenthub_idb_migrated_v1';
-const DEFAULT_SEED_FLAG_KEY = 'studenthub_sample_roster_v2';
+const DEFAULT_SEED_FLAG_KEY = 'studenthub_sample_roster_v3';
 
 /**
  * StudentManager Class — Coordinates relational OOP collections backed by

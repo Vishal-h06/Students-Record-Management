@@ -27,7 +27,6 @@ interface DashboardViewProps {
   onViewProfile: (student: Student, initialTab?: 'overview' | 'attendance' | 'marks') => void;
   onEditStudent: (student: Student) => void;
   onImportBackup: () => void;
-  onLoadSampleStudents: () => void;
 }
 
 export function DashboardView({
@@ -40,7 +39,6 @@ export function DashboardView({
   onViewProfile,
   onEditStudent,
   onImportBackup,
-  onLoadSampleStudents,
 }: DashboardViewProps) {
   return (
     <div className="space-y-8">
@@ -148,7 +146,6 @@ export function DashboardView({
           variant="no-records"
           onAddStudent={onNavigateAdd}
           onImportBackup={onImportBackup}
-          onLoadSampleStudents={onLoadSampleStudents}
         />
       ) : (
         <>

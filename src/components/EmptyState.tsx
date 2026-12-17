@@ -1,10 +1,9 @@
-import { BookOpen, RotateCcw, SearchX, Upload, UserPlus, Users } from 'lucide-react';
+import { BookOpen, RotateCcw, SearchX, Upload, UserPlus } from 'lucide-react';
 
 interface EmptyStateProps {
   variant: 'no-records' | 'no-matches';
   onAddStudent?: () => void;
   onImportBackup?: () => void;
-  onLoadSampleStudents?: () => void;
   onClearFilters?: () => void;
   searchQuery?: string;
   selectedDepartment?: string;
@@ -14,7 +13,6 @@ export function EmptyState({
   variant,
   onAddStudent,
   onImportBackup,
-  onLoadSampleStudents,
   onClearFilters,
   searchQuery,
   selectedDepartment,
@@ -87,19 +85,6 @@ export function EmptyState({
           >
             <UserPlus className="h-4 w-4" aria-hidden="true" />
             Add First Student
-          </button>
-        )}
-        {onLoadSampleStudents && (
-          <button
-            type="button"
-            onClick={onLoadSampleStudents}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-medium border border-[#49664B]/22 dark:border-[#8FA98E]/25 bg-[#FFFEF9] dark:bg-[#131915] text-[#29382D] dark:text-[#F1EFE6] hover:bg-[#E3EADF]/60 dark:hover:bg-[#243028] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#789477] focus-visible:ring-offset-2 focus-visible:ring-offset-[#FFFEF9] dark:focus-visible:ring-offset-[#1B231E]"
-          >
-            <Users
-              className="h-4 w-4 text-[#49664B] dark:text-[#A8C4A7]"
-              aria-hidden="true"
-            />
-            Load 10 Sample Students
           </button>
         )}
         {onImportBackup && (
