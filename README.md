@@ -1,9 +1,19 @@
-# StudentHub — Student Record Management System
+<div align="center">
+  <img src="docs/banner.svg" alt="StudentHub" width="100%" />
+  <br/><br/>
+  <a href="https://vishal-h06.github.io/Students-Record-Management/"><img src="https://img.shields.io/badge/Live%20Demo-Open%20App-38BDF8?style=flat-square&logo=githubpages&logoColor=white&labelColor=0F172A" alt="Live Demo"/></a> <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-34D399?style=flat-square&labelColor=0F172A" alt="MIT License"/></a> <img src="https://img.shields.io/badge/Architecture-OOP-818CF8?style=flat-square&labelColor=0F172A" alt="OOP"/>
+</div>
+
 
 A modern, object-oriented college student record management system with **LocalStorage persistence**, **live search**, **department filtering**, **attendance tracking**, **analytics charts**, **backup/restore**, and **CSV export**.
 
 **Live Demo:** [vishal-h06.github.io/Students-Record-Management](https://vishal-h06.github.io/Students-Record-Management/)
 
+## Branding Preview
+
+<p align="center">
+  <img src="public/assets/aistudio/AMC_Education_Emblem_26fff25e.png" alt="AMC Education Emblem" width="180" />
+</p>
 ---
 
 ## Features
@@ -16,6 +26,11 @@ A modern, object-oriented college student record management system with **LocalS
 - **Login & UI Polish (`LoginView`, `Sidebar`, `Toast`, `soundEngine`)** — Clean navigation shell, toast feedback, and optional UI sound cues.
 - **Automated Deployment** — Deployed continuously to GitHub Pages via `.github/workflows/deploy.yml`.
 
+## Branding Preview
+
+<p align="center">
+  <img src="public/assets/aistudio/AMC_Education_Emblem_26fff25e.png" alt="AMC Education Emblem" width="180" />
+</p>
 ---
 
 ## Tech Stack
@@ -26,6 +41,11 @@ A modern, object-oriented college student record management system with **LocalS
 | Storage | Client-side LocalStorage (`StudentHubDB`) with JSON backup/restore |
 | Hosting / Server | GitHub Pages (`.github/workflows/deploy.yml`) & Express 4 (`server.mjs`) |
 
+## Branding Preview
+
+<p align="center">
+  <img src="public/assets/aistudio/AMC_Education_Emblem_26fff25e.png" alt="AMC Education Emblem" width="180" />
+</p>
 ---
 
 ## Getting Started
@@ -51,6 +71,11 @@ Optional environment variables are listed in `.env.example`:
 cp .env.example .env
 ```
 
+## Branding Preview
+
+<p align="center">
+  <img src="public/assets/aistudio/AMC_Education_Emblem_26fff25e.png" alt="AMC Education Emblem" width="180" />
+</p>
 ---
 
 ## Scripts
@@ -64,6 +89,11 @@ cp .env.example .env
 | `npm run lint` | Run TypeScript type-checking (`tsc --noEmit`) |
 | `npm run clean` | Remove `dist` and `server.js` |
 
+## Branding Preview
+
+<p align="center">
+  <img src="public/assets/aistudio/AMC_Education_Emblem_26fff25e.png" alt="AMC Education Emblem" width="180" />
+</p>
 ---
 
 ## Project Structure
@@ -80,6 +110,11 @@ cp .env.example .env
 └── .env.example                   # Environment variable template
 ```
 
+## Branding Preview
+
+<p align="center">
+  <img src="public/assets/aistudio/AMC_Education_Emblem_26fff25e.png" alt="AMC Education Emblem" width="180" />
+</p>
 ---
 
 ## License
